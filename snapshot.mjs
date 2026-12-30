@@ -20,19 +20,37 @@ export function sanitizeBoard(input, now = Date.now()) {
  const weather=Object.fromEntries(entries(input.weather).filter(([k,v])=>/^[A-Z]{4}$/.test(k)&&Number.isFinite(v?.temp)&&Number.isFinite(v?.at)).map(([k,v])=>[k,{temp:v.temp,at:v.at,description:text(v.description,100)}]));
  return {checked:input.checked,rows,ports,regions,weather};
 }
+/** Current local-day timetable only if the reserve snapshot lost freshness. Never preserve dynamic status. */
+export function scheduleOnlyBoard(input,stamp=Date.now()){
+ if(!input||!Number.isFinite(input.checked)||input.checked>stamp+120000||stamp-input.checked>26*3600000)throw Error('expired timetable');
+ const safe=sanitizeBoard(input,input.checked),day=t=>new Date(t+7200000).toISOString().slice(0,10);
+ const rows=safe.rows.filter(f=>day(f.plan)===day(stamp)).map(f=>({
+  id:f.id,dir:f.dir,n:f.n,plan:f.plan,city:f.city,airport:f.airport,country:f.country,company:f.company,iata:f.iata,portCode:f.portCode,international:f.international,aliases:f.aliases,state:'plan',label:'Только расписание'
+ }));
+ if(!rows.length)throw Error('no current-day timetable');
+ return {...safe,rows,weather:{}};
+}
+export function boardExpired(data,mode,now=Date.now()){
+ if(!data)return true;
+ if(mode==='schedule'){
+  const day=t=>new Date(t+7200000).toISOString().slice(0,10);
+  return now-data.checked>26*3600000||!data.rows.some(f=>day(f.plan)===day(now));
+ }
+ return now-data.checked>=(mode==='snapshot'?720000:90000);
+}
 /** No cookies, no authorization, explicit timeout and independent fallback. */
 export async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal) {
  const read=async(url,ms)=>{
   const t=AbortSignal.timeout(ms),s=signal?AbortSignal.any([signal,t]):t;
   const r=await fetcher(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:s});
   if(!r.ok)throw Error('unavailable');
-  const next=sanitizeBoard(await r.json(),stamp);
-  return next;
+  return r.json();
  };
  if(live)try{
-   const next=await read(live,3500);
+   const next=sanitizeBoard(await read(live,3500),stamp);
    if(stamp-next.checked<90000)return {next,mode:'live'};
  }catch{}
- const next=await read(snapshot,5000);
- return {next,mode:'snapshot'};
+ const reserve=await read(snapshot,5000);
+ try{return {next:sanitizeBoard(reserve,stamp),mode:'snapshot'}}catch{}
+ return {next:scheduleOnlyBoard(reserve,stamp),mode:'schedule'};
 }

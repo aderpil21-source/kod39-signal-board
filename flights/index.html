@@ -40,7 +40,7 @@ a{color:#573374;text-underline-offset:3px}.note a{color:inherit}#top{font-size:1
 <div id="notice" hidden role="alert"></div><div class="pick" id="pick" hidden><b id="title"></b><button id="toggle"></button></div>
 <div id="rows"><noscript>Для обновления табло включите JavaScript или откройте сайт Храброво</noscript></div>
 <div class="foot"><a href="https://kgdavia.ru/passengers/information/timetable/" rel="noreferrer">Сайт аэропорта ↗</a><button id="top">Наверх ↑</button></div>
-<p class="note">Проверяем онлайн-табло каждые 30 секунд, пока оно открыто. При недоступной прямой связи показываем резервный снимок с временем последней проверки; обновление снимка может задерживаться. Если он устарел более чем на 12 минут, данные не показываются. Аэропорты могут передавать сведения с задержкой. Пометка «Только расписание» означает, что фактический статус пока неизвестен. Местное время и фактическая погода приведены для каждого аэропорта, если доступны. Положение самолёта на схеме рассчитывается по времени, это не карта GPS. Если табло открыто из чата «Сигнала» и связь доступна, оповещение включается прямо в карточке. Иначе откройте чат и подтвердите выбор рейса.</p><details class="note"><summary>Лицензия на данные</summary><p>Позиции самолётов · <a href="https://www.adsb.lol/">ADSB.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></p><p>Границы регионов · <a href="https://www.naturalearthdata.com/">Natural Earth</a>; координаты · <a href="https://ourairports.com/data/">OurAirports</a> (public domain). Часовые зоны · timezonefinder / <a href="https://github.com/evansiroky/timezone-boundary-builder">Timezone Boundary Builder</a>, © OpenStreetMap contributors. <a href="geo-data.json">Производный набор данных</a> · ODbL 1.0. Наблюдения погоды · <a href="https://aviationweather.gov/data/api/">Aviation Weather Center</a>, METAR.</p></details></main>
+<p class="note">Проверяем онлайн-табло каждые 30 секунд, пока оно открыто. При недоступной прямой связи показываем резервный снимок с временем последней проверки; обновление снимка может задерживаться. Если копия старше 12 минут, показываем только расписание текущего дня: без фактических статусов, задержек и погоды. Устаревшие данные следующего дня не показываем. Аэропорты могут передавать сведения с задержкой. Пометка «Только расписание» означает, что фактический статус пока неизвестен. Местное время и фактическая погода приведены для каждого аэропорта, если доступны. Положение самолёта на схеме рассчитывается по времени, это не карта GPS. Если табло открыто из чата «Сигнала» и связь доступна, оповещение включается прямо в карточке. Иначе откройте чат и подтвердите выбор рейса.</p><details class="note"><summary>Лицензия на данные</summary><p>Позиции самолётов · <a href="https://www.adsb.lol/">ADSB.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></p><p>Границы регионов · <a href="https://www.naturalearthdata.com/">Natural Earth</a>; координаты · <a href="https://ourairports.com/data/">OurAirports</a> (public domain). Часовые зоны · timezonefinder / <a href="https://github.com/evansiroky/timezone-boundary-builder">Timezone Boundary Builder</a>, © OpenStreetMap contributors. <a href="geo-data.json">Производный набор данных</a> · ODbL 1.0. Наблюдения погоды · <a href="https://aviationweather.gov/data/api/">Aviation Weather Center</a>, METAR.</p></details></main>
 <script>function sanitizeBoard(input, now = Date.now()) {
  const MAX=12*60_000, text=(v,n=180)=>typeof v==='string'?v.slice(0,n):'';
  const time=v=>Number.isFinite(v)&&v>0?v:undefined;
@@ -61,20 +61,38 @@ a{color:#573374;text-underline-offset:3px}.note a{color:inherit}#top{font-size:1
  const weather=Object.fromEntries(entries(input.weather).filter(([k,v])=>/^[A-Z]{4}$/.test(k)&&Number.isFinite(v?.temp)&&Number.isFinite(v?.at)).map(([k,v])=>[k,{temp:v.temp,at:v.at,description:text(v.description,100)}]));
  return {checked:input.checked,rows,ports,regions,weather};
 }
+function scheduleOnlyBoard(input,stamp=Date.now()){
+ if(!input||!Number.isFinite(input.checked)||input.checked>stamp+120000||stamp-input.checked>26*3600000)throw Error('expired timetable');
+ const safe=sanitizeBoard(input,input.checked),day=t=>new Date(t+7200000).toISOString().slice(0,10);
+ const rows=safe.rows.filter(f=>day(f.plan)===day(stamp)).map(f=>({
+  id:f.id,dir:f.dir,n:f.n,plan:f.plan,city:f.city,airport:f.airport,country:f.country,company:f.company,iata:f.iata,portCode:f.portCode,international:f.international,aliases:f.aliases,state:'plan',label:'Только расписание'
+ }));
+ if(!rows.length)throw Error('no current-day timetable');
+ return {...safe,rows,weather:{}};
+}
+function boardExpired(data,mode,now=Date.now()){
+ if(!data)return true;
+ if(mode==='schedule'){
+  const day=t=>new Date(t+7200000).toISOString().slice(0,10);
+  return now-data.checked>26*3600000||!data.rows.some(f=>day(f.plan)===day(now));
+ }
+ return now-data.checked>=(mode==='snapshot'?720000:90000);
+}
+/** No cookies, no authorization, explicit timeout and independent fallback. */
 async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal) {
  const read=async(url,ms)=>{
   const t=AbortSignal.timeout(ms),s=signal?AbortSignal.any([signal,t]):t;
   const r=await fetcher(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:s});
   if(!r.ok)throw Error('unavailable');
-  const next=sanitizeBoard(await r.json(),stamp);
-  return next;
+  return r.json();
  };
  if(live)try{
-   const next=await read(live,3500);
+   const next=sanitizeBoard(await read(live,3500),stamp);
    if(stamp-next.checked<90000)return {next,mode:'live'};
  }catch{}
- const next=await read(snapshot,5000);
- return {next,mode:'snapshot'};
+ const reserve=await read(snapshot,5000);
+ try{return {next:sanitizeBoard(reserve,stamp),mode:'snapshot'}}catch{}
+ return {next:scheduleOnlyBoard(reserve,stamp),mode:'schedule'};
 }
 (function client(plane,channel,schematicProgress){
  const $=id=>document.getElementById(id);
@@ -300,7 +318,7 @@ async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal) {
   replay.onclick=()=>play(true);
   play();
  }
- function scene(f){if(mode==='snapshot')return '<div class="scene"><div class="line">'+plate(f.dir==='a'?f.portCode||f.iata:'KGD',f.dir==='a'?f.city:'Калининград')+plate(f.dir==='a'?'KGD':f.portCode||f.iata,f.dir==='a'?'Калининград':f.city)+'</div><p>Последняя проверка · '+hm(data.checked)+' КЛД</p></div>';
+ function scene(f){if(mode!=='live')return '<div class="scene"><div class="line">'+plate(f.dir==='a'?f.portCode||f.iata:'KGD',f.dir==='a'?f.city:'Калининград')+plate(f.dir==='a'?'KGD':f.portCode||f.iata,f.dir==='a'?'Калининград':f.city)+'</div><p>Последняя проверка · '+hm(data.checked)+' КЛД</p></div>';
   const otherCode=f.portCode||f.iata||'';
   const local=plate('KGD','Калининград'),other=plate(otherCode||'✈',f.city);
   const landed=f.state==='landed',held=['cancel','change','delay'].includes(f.state);
@@ -450,7 +468,7 @@ async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal) {
    const previous=data?.rows.find(f=>f.id===open);
    if(previous?.dir==='d'&&['plan','delay','boarding','checkin','closed'].includes(previous.state)&&next.rows.some(f=>f.id===open&&f.state==='air')&&!departures.has(open))departures.set(open,now());
    data=next;failed=false;retry=0;
-   $('stamp').textContent=(mode==='snapshot'?'Резервная копия · ':'Проверено ')+hm(data.checked)+' КЛД';$('stamp').className=mode==='snapshot'?'bad':'';
+   $('stamp').textContent=(mode==='schedule'?'Только расписание · копия '+dm(data.checked)+' ':mode==='snapshot'?'Резервная копия · ':'Проверено ')+hm(data.checked)+' КЛД';$('stamp').className=mode==='live'?'':'bad';
    clock();if(changed)render(first);first=false;
   }catch{offline();retry++}
   finally{
@@ -459,9 +477,9 @@ async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal) {
   }
  }
  $('reload').onclick=()=>{refresh();if(watchAuth&&!watchPending)watchCall('get')};
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(data&&now()-data.checked>=(mode==='snapshot'?720000:90000))offline();refresh();if(watchAuth&&!watchPending)watchCall('get')}else clearTimeout(scheduled)});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(data&&boardExpired(data,mode,now()))offline();refresh();if(watchAuth&&!watchPending)watchCall('get')}else clearTimeout(scheduled)});
  window.addEventListener('online',refresh);window.addEventListener('offline',offline);
- setInterval(()=>{clock();if(data&&now()-data.checked>=(mode==='snapshot'?720000:90000))offline()},5000);
+ setInterval(()=>{clock();if(data&&boardExpired(data,mode,now()))offline()},5000);
  clock();refresh();if(watchAuth)watchCall('get');
 })("M22 0 Q21 -3 13 -3 L6 -3 -5 -18 -9 -18 -5 -3 -15 -2 -19 -8 -22 -8 -20 0 -22 8 -19 8 -15 2 -5 3 -9 18 -5 18 6 3 13 3 Q21 3 22 0Z","vk",(function schematicProgress(f,now,previous=0){
  if(!f||f.state!=='air')return null;
