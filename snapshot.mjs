@@ -47,7 +47,7 @@ export async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal)
   return r.json();
  };
  if(live)try{
-   const next=sanitizeBoard(await read(live,3500),stamp);
+   const next=sanitizeBoard(await read(live,8500),stamp);
    if(stamp-next.checked<90000)return {next,mode:'live'};
  }catch{}
  const reserve=await read(snapshot,5000);

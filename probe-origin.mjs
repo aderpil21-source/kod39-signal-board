@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+const backend='https://kod39-signal-vk.aderpil21.workers.dev',brand='https://signal.kod39media.ru',bad='https://signal.kod39media.ru.invalid';
+const fetcher=async(path,opt={})=>fetch(backend+path,{...opt,signal:AbortSignal.timeout(22000)});
+const start=Date.now(),data=await fetcher('/flights/data',{headers:{Origin:brand}});
+assert.equal(data.status,200);assert.equal(data.headers.get('access-control-allow-origin'),brand);assert.equal(data.headers.get('access-control-allow-credentials'),null);assert(data.headers.get('vary')?.toLowerCase().includes('origin'));
+const board=await data.json();assert(board.rows?.length>0);assert(Date.now()-board.checked<90000);console.log('BRANDED_DATA_OK rows',board.rows.length,'ms',Date.now()-start);
+const pre=await fetcher('/flights/watch',{method:'OPTIONS',headers:{Origin:brand,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}});
+assert.equal(pre.status,204);assert.equal(pre.headers.get('access-control-allow-origin'),brand);assert.equal(pre.headers.get('access-control-allow-credentials'),null);console.log('BRANDED_WATCH_PREFLIGHT_OK');
+const denied=await fetcher('/flights/watch',{method:'POST',headers:{Origin:brand,'Content-Type':'application/json'},body:JSON.stringify({auth:'invalid-test',action:'get'})});assert.equal(denied.status,401);assert.equal(denied.headers.get('access-control-allow-origin'),brand);console.log('INVALID_SESSION_REJECTED');
+const evil=await fetcher('/flights/watch',{method:'OPTIONS',headers:{Origin:bad,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}});assert.equal(evil.status,403);assert.equal(evil.headers.get('access-control-allow-origin'),null);console.log('WRONG_ORIGIN_REJECTED');
+const old=await fetcher('/flights');assert.equal(old.status,200);console.log('OLD_WORKER_FALLBACK_200');
