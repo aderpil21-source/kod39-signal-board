@@ -1,6 +1,7 @@
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {Script} from 'node:vm';
+import assert from 'node:assert/strict';
 import {sanitizeBoard} from './snapshot.mjs';
 const upstream='https://kod39-signal-vk.aderpil21.workers.dev/flights/data';
 const r=await fetch(upstream,{signal:AbortSignal.timeout(20000),headers:{Accept:'application/json'},redirect:'error'});
@@ -17,7 +18,23 @@ const hash=createHash('sha256').update(js).digest('base64');
 await mkdir('dist/flights',{recursive:true});
 await writeFile('dist/.nojekyll','');
 await writeFile('dist/index.html',await readFile('index.html'));
-await writeFile('dist/flights/index.html',html.replace('KOD39_SCRIPT_HASH',hash));
+const marker='<div id="board-reserve" hidden></div>';
+if(!html.includes(marker))throw Error('Missing inline fallback');
+const escaped=JSON.stringify(snap).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const ready=html.replace('KOD39_SCRIPT_HASH',hash).replace(marker,'<div id="board-reserve" hidden>'+escaped+'</div>');
+await writeFile('dist/flights/index.html',ready);
+console.log('INLINE_RESERVE_EMBEDDED',snap.rows.length);
+// Run the actual shipped client with both network routes stalled. Inline reserve
+// must paint real rows synchronously before any fetch can resolve.
+const elems=new Map(),element=id=>{
+ if(!elems.has(id))elems.set(id,{textContent:id==='board-reserve'?JSON.stringify(snap):'',innerHTML:'',value:'',style:{},setAttribute(){},addEventListener(){},getBoundingClientRect(){return {top:0}},focus(){}});
+ return elems.get(id);
+};
+const doc={hidden:false,getElementById:element,querySelectorAll:()=>[],addEventListener(){},activeElement:null};
+const win={addEventListener(){},scrollTo(){}};
+new Script(js).runInNewContext({document:doc,window:win,location:{search:'',hash:'',origin:'https://signal.kod39media.ru',pathname:'/flights/'},history:{replaceState(){}},URLSearchParams,URL,AbortController,fetch:()=>new Promise(()=>{}),setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,Intl,Date,Math,console,sessionStorage:{getItem:()=>null,setItem(){}},requestAnimationFrame:()=>0,cancelAnimationFrame(){}});
+assert.match(element('stamp').textContent,/Резервная копия/);assert.match(element('rows').innerHTML,/class="row"/);
+console.log('INLINE_BOARD_PAINTED_WITH_BOTH_NETWORKS_STALLED');
 await writeFile('dist/flights/snapshot.json',JSON.stringify(snap));
 await writeFile('dist/flights/geo-data.json',JSON.stringify({license:'ODbL 1.0; Natural Earth & OurAirports public domain; timezone-boundary-builder © OpenStreetMap contributors',regions:snap.regions,airports:snap.ports}));
 console.log('Public snapshot rows:',snap.rows.length,'Checked:',new Date(snap.checked).toISOString());

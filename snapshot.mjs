@@ -39,18 +39,29 @@ export function boardExpired(data,mode,now=Date.now()){
  return now-data.checked>=(mode==='snapshot'?720000:90000);
 }
 /** No cookies, no authorization, explicit timeout and independent fallback. */
-export async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal) {
+export function reserveBoard(raw,stamp=Date.now()){
+ try{return {next:sanitizeBoard(raw,stamp),mode:'snapshot'}}catch{}
+ return {next:scheduleOnlyBoard(raw,stamp),mode:'schedule'};
+}
+export async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal,onReserve) {
  const read=async(url,ms)=>{
-  const t=AbortSignal.timeout(ms),s=signal?AbortSignal.any([signal,t]):t;
-  const r=await fetcher(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:s});
-  if(!r.ok)throw Error('unavailable');
-  return r.json();
+  const c=new AbortController();let timer,abort;
+  const deadline=new Promise((_,reject)=>{
+   abort=()=>{c.abort();reject(Error('board request cancelled'))};
+   timer=setTimeout(abort,ms);
+   if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
+  });
+  try{return await Promise.race([deadline,(async()=>{const r=await fetcher(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:c.signal});if(!r.ok)throw Error('unavailable');return r.json()})()]);}
+  finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
  };
- if(live)try{
-   const next=sanitizeBoard(await read(live,8500),stamp);
-   if(stamp-next.checked<90000)return {next,mode:'live'};
- }catch{}
- const reserve=await read(snapshot,5000);
- try{return {next:sanitizeBoard(reserve,stamp),mode:'snapshot'}}catch{}
- return {next:scheduleOnlyBoard(reserve,stamp),mode:'schedule'};
+ let liveDone=false;
+ const reserve=read(snapshot,5000).then(raw=>reserveBoard(raw,stamp)).catch(()=>null);
+ reserve.then(result=>{if(result&&!liveDone&&onReserve)try{onReserve(result)}catch{}});
+ const direct=live?await read(live,8500).then(raw=>{
+  const next=sanitizeBoard(raw,stamp);return stamp-next.checked<90000?{next,mode:'live'}:null;
+ }).catch(()=>null):null;
+ liveDone=true;
+ if(direct)return direct;
+ const fallback=await reserve;if(fallback)return fallback;
+ throw Error('board unavailable');
 }
