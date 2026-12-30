@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KOD39_SCRIPT_HASH'; style-src 'unsafe-inline'; img-src data:; connect-src 'self' https://kod39-signal-vk.aderpil21.workers.dev; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b183a"><title>Храброво · Сигнал КОД 39</title><style>:root{color-scheme:light;--ink:#261935;--soft:#71657e;--plum:#3a2350;--sage:#285841;--paper:#f6f4f9;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font-size:16px;font-variant-numeric:tabular-nums}button,input{font:inherit;color:inherit}button{border:none;background:none;cursor:pointer;touch-action:manipulation}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #d7833b;outline-offset:2px}
+header{background:#2b183a;color:#fff;padding:max(17px,env(safe-area-inset-top)) 0 42px;overflow:hidden}
+main,.wrap{max-width:820px;margin:auto;padding:0 20px;position:relative}
+.bar,.line,.row,.pick,.foot,.meta{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bar{margin-bottom:20px}.bar img{width:123px;display:block}.clock{font-weight:600;letter-spacing:.03em;color:#e8e2f1;font-size:14px}
+h1,h2,p{margin:0}h1{font-size:clamp(34px,6vw,48px);letter-spacing:-.043em;font-weight:750}.tag{font-weight:600;font-size:14px;letter-spacing:.08em;background:#53376b;border:1px solid #8564a6;color:#f8e6d4;border-radius:8px;display:inline-block;padding:6px 9px;vertical-align:middle;margin-left:10px}
+.lead{margin-top:7px;color:#d9cbe8;font-size:15px}.hero{position:absolute;width:37%;max-width:261px;right:4%;bottom:-22px}
+main{top:-22px}.controls{border-radius:20px;background:white;padding:13px;box-shadow:0 5px 25px #3216490b}.tabs{display:flex;border-radius:12px;background:#f1eef5;padding:4px;gap:4px}.tabs button{padding:12px 3px;border-radius:10px;flex:1;font-weight:650;color:#5a476d}.tabs button[aria-pressed=true]{color:white;background:#4a2d67;box-shadow:0 2px 6px #0001}.tabs svg{height:20px;width:23px;margin-right:6px;vertical-align:-4px;fill:currentColor}
+.search{display:flex;align-items:center;border:1px solid #e4dfea;border-radius:12px;margin-top:12px;padding:0 0 0 14px;gap:9px;color:#665775}.search svg{flex:none}.search input{padding:13px 0;min-width:0;width:100%;border:none;background:none;color:#211832;font-size:16px}.search input::placeholder{color:#786d85}.search:focus-within{box-shadow:0 0 0 2px #7b57a3}.search input:focus{outline:none}
+.meta{margin:10px 0 8px;min-height:44px;font-size:13px;color:var(--soft)}.meta span:first-child:before{content:'';display:inline-block;width:7px;height:7px;background:#4e8b6d;border-radius:50%;margin-right:7px;vertical-align:2px}.meta .bad:first-child:before{background:#c86f2b}.meta button{font-weight:650;color:#4a2d67;padding:10px 0 10px 6px;flex:none}.meta button:disabled{opacity:.6}
+#notice{font-size:14px;padding:12px 14px;background:#fff0df;color:#7a3918;border-radius:12px;margin-bottom:12px;line-height:1.45}
+.pick{margin:14px 2px;font-size:14px;color:#60516e}.pick b{color:#3a2350;font-size:17px}.pick button{font-size:14px;font-weight:600;color:#5e3b80;text-decoration:underline;text-underline-offset:3px}
+#rows{display:grid;gap:9px}article{border-radius:16px;background:white;overflow:hidden;border:1px solid #ece8f0}article.open{border-color:#795694;box-shadow:0 7px 25px #2b183a0a}.row{display:grid;grid-template-columns:85px 1fr minmax(100px,auto) 16px;width:100%;padding:18px 17px;text-align:left;gap:12px}.row:hover{background:#fbf9fd}.time{font-size:23px;font-weight:700;letter-spacing:-.035em}.time s{font-size:15px;color:#82748c}.time small{color:#90471d;font-size:18px}.row strong{display:block;font-size:18px;letter-spacing:-.018em;overflow-wrap:anywhere}.sub{color:var(--soft);font-size:14px;display:block;margin-top:5px;font-weight:450;letter-spacing:0;line-height:1.3}.badge{display:block;background:#f1eef5;color:#57416c;padding:7px 11px;font-size:13px;line-height:1.25;font-weight:600;border-radius:9px;text-align:center;max-width:185px;justify-self:end}.boarding,.checkin,.air,.landed{color:#22583e;background:#e2f3e8}.cancel,.change{background:#ffeeea;color:#962e26}.delay{color:#874218;background:#fff0dd}.chev{color:#715387;font-size:21px;text-align:center;transform:rotate(90deg)}.open .chev{transform:rotate(-90deg)}
+.detail{padding:0 15px 16px}.scene{border-radius:15px;background:linear-gradient(145deg,#301a40,#503167);color:white;position:relative;padding:16px;overflow:hidden}.scene .line{align-items:flex-start}.port{max-width:49%;overflow-wrap:anywhere}.port:last-child{text-align:right}.port b{font-size:28px;letter-spacing:.05em}.port span{display:block;margin-top:3px;color:#f0e8fa;font-size:14px}.scene svg{display:block;width:100%;max-height:134px;overflow:visible;margin:3px auto}.scene p{font-size:13px;color:#ede2f5;text-align:center;line-height:1.28}.pulse{animation:pulse 2.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{50%{opacity:.36;transform:scale(1.35)}}.dash{animation:move 5s linear infinite}@keyframes move{to{stroke-dashoffset:-66}}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:17px 3px}.grid p{font-size:16px;font-weight:600;overflow-wrap:anywhere}.grid span{display:block;color:var(--soft);font-size:13px;font-weight:400;margin-bottom:4px}.remote{padding:12px 14px;background:#eef5f0;color:#214c38;margin:12px 0;border-radius:12px;line-height:1.4;font-size:15px}.remote small{display:block;margin-top:6px;font-size:12px}.source{font-size:13px;line-height:1.5;color:#625374;margin:8px 3px 1px}.foot{padding:20px 2px 5px;flex-wrap:wrap;font-size:14px;color:#5e3b80}.note{font-size:13px;line-height:1.5;color:#70637d;padding:10px 2px 22px}.empty{padding:28px 18px;font-size:16px;border-radius:14px;text-align:center;background:white;line-height:1.45}
+a{color:#573374;text-underline-offset:3px}.note a{color:inherit}#top{font-size:14px;font-weight:600;padding:9px 0}.stamp{font-size:14px;color:#f2d3b9}
+@media(max-width:600px){main,.wrap{padding:0 12px}.wrap{padding:0 18px}.hero{width:25%;right:1%;bottom:-1px}.lead{font-size:13px}.bar{margin-bottom:15px}.bar img{width:104px}.clock{font-size:13px}.tag{margin-left:7px;font-size:12px}.controls{padding:10px}.tabs button{font-size:15px}.row{grid-template-columns:58px 1fr 14px;padding:15px 13px;gap:5px 10px}.row .time{font-size:20px;grid-row:1/3;align-self:start;margin-top:1px}.row strong{font-size:17px}.badge{grid-column:2;justify-self:start;max-width:100%;font-size:12px;text-align:left;padding:5px 8px}.chev{grid-column:3;grid-row:1/3}.sub{font-size:13px;margin:3px 0}.detail{padding:0 10px 12px}.scene{padding:14px}.meta{font-size:12px;gap:6px}.port b{font-size:23px}.pick{margin-top:5px}.foot{gap:9px}.note{padding-bottom:30px}}
+@media(max-width:370px){.hero{display:none}.stamp{font-size:12px}.pick b{font-size:15px}.tag{font-size:10px}h1{font-size:30px}.meta{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+[hidden]{display:none!important}.hero{pointer-events:none}.hero path{fill:none}article{scroll-margin:10px}#swap{padding:10px;color:#5e3b80;font-weight:600}.tabs span{font-size:13px;font-weight:500;opacity:.82}
+@media(max-width:450px){.hero{width:20%;bottom:18px}.tabs svg{margin-right:3px;width:19px}.tabs span{font-size:12px}}
+@media(max-width:340px){.tabs svg{display:none}.meta span:first-child:before{display:none}.pick{gap:4px}.badge{overflow-wrap:anywhere}.meta button{padding-left:0}}
+#intl{width:100%;margin-top:9px;border-radius:10px;padding:11px 6px;font-size:14px;font-weight:600;background:#f2eff6;color:#4a2d67}#intl[aria-pressed=true]{background:#e2f3e8;color:#22583e} .guide{margin:12px 0;font-size:15px;line-height:1.4}.guide a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;margin-right:14px}.guide small{display:block;color:#61586e;margin:6px 0 10px;font-size:13px}.guide .go{display:flex;justify-content:center;background:#ffda50;border-radius:12px;color:#22192b;text-decoration:none;margin:0;padding:4px}.guide summary{cursor:pointer;padding:14px 8px;font-weight:600}.guide details{border-bottom:1px solid #ece6f3}.guide details[data-panel="39"]{margin-top:8px;background:#efe8fa;border-radius:12px;color:#452866}.place{padding:10px;border-radius:12px;overflow-wrap:anywhere}.guide .tier{margin:6px 0;background:#f5f2f8;border:0;border-radius:12px}.tier .place{border-top:1px solid #e6deee}.tier summary{color:#51336a}.follow{padding:12px 8px 0;color:#504360;font-size:14px}
+#wish{background:#16152d;color:#fff4e1;font-size:clamp(15px,4vw,21px);font-weight:700;text-align:center;padding:4px 10px 8px;opacity:0}.scene.arrival{padding:0;background:#281946}.arrival .line{padding:13px 15px 0}.arrival canvas{display:block;width:100%;height:auto}.arrival .line:last-child{padding:0 12px;background:#16152d;align-items:center;min-height:48px}.arrival .line p{text-align:left;color:#c1f3d9}#replay{color:#fff;font-size:13px;min-height:44px;white-space:nowrap}
+.watch{border:1px solid #e1d8ec;padding:11px 12px;border-radius:12px;margin:12px 0;background:#faf8fc}.watch button,.watch-link{width:100%;display:flex;align-items:center;gap:10px;text-align:left;color:#442861;font-weight:650;min-height:44px;text-decoration:none;padding:0}.watch button[aria-pressed=true]{color:#22583e}.watch svg{width:23px;height:23px;flex:none}.watch button span:nth-child(2){flex:1}.watch small{display:block;color:#71657e;font-size:12px;line-height:1.35;margin-top:3px}.watch button:disabled{opacity:.55}.switch{width:42px;height:24px;border-radius:16px;background:#d9d2e3;position:relative;flex:none;transition:background .15s}.switch:after{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;background:white;border-radius:50%;box-shadow:0 1px 5px #0002;transition:transform .15s}.watch button[aria-pressed=true] .switch{background:#39765a}.watch button[aria-pressed=true] .switch:after{transform:translateX(18px)}
+.scene .port{flex:1;min-width:0}.scene .port .region-map{width:100%;max-width:112px;height:68px;display:block;margin:5px 0 0;overflow:hidden}.scene .port:last-child .region-map{margin-left:auto}.region-name{font-size:10px;display:block;color:#d4d8e6;line-height:1.2;min-height:12px;max-width:126px}.port:last-child .region-name{margin-left:auto}.port .local-clock{margin:5px 0 0;font-weight:700;font-size:17px;letter-spacing:.025em;color:#ffe4b9}.port .port-weather{font-size:13px;font-weight:600;line-height:1.15;color:#e3f5e9;margin-top:3px}.weather-stamp{display:block;color:#c8badb;font-size:10px;line-height:1.15;margin-top:3px}
+</style></head>
+<body><header><div class="wrap"><div class="bar"><img alt="КОД 39" src="data:image/png;base64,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"><div class="clock" id="clock"></div></div>
+<svg class="hero" aria-hidden="true" viewBox="0 0 250 100"><path d="M5 100 Q35 5 100 52 T209 30" stroke="#ae90cc" stroke-dasharray="4 5" stroke-width="2"/><path style="fill:#efae69" transform="translate(217 25) rotate(-26) scale(1.16)" d="M22 0 Q21 -3 13 -3 L6 -3 -5 -18 -9 -18 -5 -3 -15 -2 -19 -8 -22 -8 -20 0 -22 8 -19 8 -15 2 -5 3 -9 18 -5 18 6 3 13 3 Q21 3 22 0Z"/></svg>
+<h1>Храброво<span class="tag">KGD</span></h1><p class="lead">Онлайн-табло · Время Калининграда</p></div></header>
+<main><div class="controls"><div class="tabs">
+<button id="d" aria-pressed="true"><svg aria-hidden="true" viewBox="-25 -25 50 50"><path transform="rotate(-24)" d="M22 0 Q21 -3 13 -3 L6 -3 -5 -18 -9 -18 -5 -3 -15 -2 -19 -8 -22 -8 -20 0 -22 8 -19 8 -15 2 -5 3 -9 18 -5 18 6 3 13 3 Q21 3 22 0Z"/></svg>Вылеты<span id="dn"></span></button>
+<button id="a" aria-pressed="false"><svg aria-hidden="true" viewBox="-25 -25 50 50"><path transform="rotate(24)" d="M22 0 Q21 -3 13 -3 L6 -3 -5 -18 -9 -18 -5 -3 -15 -2 -19 -8 -22 -8 -20 0 -22 8 -19 8 -15 2 -5 3 -9 18 -5 18 6 3 13 3 Q21 3 22 0Z"/></svg>Прилёты<span id="an"></span></button></div>
+<label class="search"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15 L22 22"/></svg><input id="q" type="search" maxlength="70" autocomplete="off" placeholder="Номер рейса, город или аэропорт" aria-label="Поиск рейса"></label><button id="intl" aria-pressed="false">Международные рейсы</button></div>
+<div class="meta"><span id="stamp" class="bad" role="status">Запрашиваем данные</span><button id="reload">↻ Обновить</button></div>
+<div id="notice" hidden role="alert"></div><div class="pick" id="pick" hidden><b id="title"></b><button id="toggle"></button></div>
+<div id="rows"><noscript>Для обновления табло включите JavaScript или откройте сайт Храброво</noscript></div>
+<div class="foot"><a href="https://kgdavia.ru/passengers/information/timetable/" rel="noreferrer">Сайт аэропорта ↗</a><button id="top">Наверх ↑</button></div>
+<p class="note">Проверяем онлайн-табло каждые 30 секунд, пока оно открыто. При недоступной прямой связи показываем резервный снимок с временем последней проверки; обновление снимка может задерживаться. Если он устарел более чем на 12 минут, данные не показываются. Аэропорты могут передавать сведения с задержкой. Пометка «Только расписание» означает, что фактический статус пока неизвестен. Местное время и наблюдения METAR приведены для каждого аэропорта, если доступны. Положение самолёта на схеме рассчитывается по времени, это не карта GPS. Оповещение о приземлении включается после выбора рейса и подтверждения в чате «Сигнала».</p><details class="note"><summary>Лицензия на данные</summary><p>Позиции самолётов · <a href="https://www.adsb.lol/">ADSB.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></p><p>Границы регионов · <a href="https://www.naturalearthdata.com/">Natural Earth</a>; координаты · <a href="https://ourairports.com/data/">OurAirports</a> (public domain). Часовые зоны · timezonefinder / <a href="https://github.com/evansiroky/timezone-boundary-builder">Timezone Boundary Builder</a>, © OpenStreetMap contributors. <a href="geo-data.json">Производный набор данных</a> · ODbL 1.0. Наблюдения погоды · <a href="https://aviationweather.gov/data/api/">Aviation Weather Center</a>, METAR.</p></details></main>
+<script>function sanitizeBoard(input, now = Date.now()) {
+ const MAX=12*60_000, text=(v,n=180)=>typeof v==='string'?v.slice(0,n):'';
+ const time=v=>Number.isFinite(v)&&v>0?v:undefined;
+ const num=v=>Number.isFinite(v)?v:undefined;
+ const fields=(o,keys,conv)=>Object.fromEntries(keys.map(k=>[k,conv(o?.[k])]).filter(([,v])=>v!==undefined&&v!==''));
+ if(!input||!Array.isArray(input.rows)||!Number.isFinite(input.checked)||input.checked>now+120_000||now-input.checked>MAX)throw Error('expired board');
+ const rows=input.rows.slice(0,600).filter(f=>f&&/^[ad]\d{8}-[A-Z0-9]{3,8}$/.test(f.id)&&['a','d'].includes(f.dir)&&Number.isFinite(f.plan)&&typeof f.n==='string'&&typeof f.label==='string'&&typeof f.city==='string').map(f=>{
+  const row={...fields(f,['id','dir','n','city','airport','country','company','gate','desk','iata','portCode','state','label'],text),...fields(f,['plan','expected','actual','arrivedAt'],time),international:f.international===true,aliases:(Array.isArray(f.aliases)?f.aliases:[]).slice(0,20).map(v=>text(v,18))};
+  if(f.remote&&typeof f.remote.report==='string'&&Number.isFinite(f.remote.at))row.remote={...fields(f.remote,['place','report'],text),...fields(f.remote,['schedule','actual','at'],time)};
+  if(f.leg)row.leg=fields(f.leg,['start','end','at'],time);
+  if(f.track&&Number.isFinite(f.track.at))row.track=fields(f.track,['at','progress','km'],num);
+  return row;
+ });
+ if(!rows.length)throw Error('empty board');
+ const entries=o=>Object.entries(o&&typeof o==='object'?o:{}).slice(0,500);
+ const ports=Object.fromEntries(entries(input.ports).filter(([k,v])=>/^[A-Z]{3,4}$/.test(k)&&Array.isArray(v)&&typeof v[0]==='string').map(([k,v])=>[k,[text(v[0],100),num(v[1])??null,num(v[2])??null,text(v[3],100),text(v[4],12)]]));
+ const regions=Object.fromEntries(entries(input.regions).filter(([k,v])=>/^[\w.-]{1,80}$/.test(k)&&Array.isArray(v)&&typeof v[1]==='string'&&/^[\d\s.,+\-eEMmLlHhVvCcSsQqTtAaZz]+$/.test(v[1])).map(([k,v])=>[k,[text(v[0],160),text(v[1],40000)]]));
+ const weather=Object.fromEntries(entries(input.weather).filter(([k,v])=>/^[A-Z]{4}$/.test(k)&&Number.isFinite(v?.temp)&&Number.isFinite(v?.at)).map(([k,v])=>[k,{temp:v.temp,at:v.at,description:text(v.description,100)}]));
+ return {checked:input.checked,rows,ports,regions,weather};
+}
+async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal) {
+ const read=async(url,ms)=>{
+  const t=AbortSignal.timeout(ms),s=signal?AbortSignal.any([signal,t]):t;
+  const r=await fetcher(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:s});
+  if(!r.ok)throw Error('unavailable');
+  const next=sanitizeBoard(await r.json(),stamp);
+  return next;
+ };
+ if(live)try{
+   const next=await read(live,3500);
+   if(stamp-next.checked<90000)return {next,mode:'live'};
+ }catch{}
+ const next=await read(snapshot,5000);
+ return {next,mode:'snapshot'};
+}
+(function client(plane,channel,schematicProgress){
+ const $=id=>document.getElementById(id);
+ const esc=s=>String(s??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[k]);
+ const iso=t=>new Date(t+7200000).toISOString(),hm=t=>iso(t).slice(11,16),dm=t=>iso(t).slice(8,10)+'.'+iso(t).slice(5,7);
+ const num=n=>n.slice(0,2)+' '+n.slice(2);
+ const tidy=x=>String(x||'').toLowerCase().replaceAll('ё','е').replace(/[^a-zа-я0-9]/g,'');
+ const key=new URLSearchParams(location.search).get('flight')||location.hash.slice(1);
+ let dir=key[0]==='a'?'a':'d',open=/^[ad]\d{8}-[A-Z0-9]{3,8}$/.test(key)?key:'';
+ let foreign=false;
+ let mode='none',data,fetching=false,failed=false,retry=0,delta=0,first=true,all=false,scheduled;
+ const now=()=>Date.now()+delta;
+ const clocks=new Map();
+ function zoned(zone,stamp=now()){
+  if(!zone)return '';
+  try{if(!clocks.has(zone))clocks.set(zone,new Intl.DateTimeFormat('ru-RU',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}));return clocks.get(zone).format(stamp)}catch{return ''}
+ }
+ const clock=()=>{
+  $('clock').textContent=dm(now())+'  ·  '+hm(now());
+  for(const el of document.querySelectorAll('[data-zone]'))el.textContent=zoned(el.dataset.zone);
+ };
+ // Telegram supplies signed initData; VK private-chat links carry a short-lived
+ // signed session in the fragment (not a query, referrer, or storage key).
+ const fragment=new URLSearchParams(location.hash.slice(1));
+ const auth=''; if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{};
+ // Keep the VK session capability in memory, not in a copied address or referrer.
+ if(channel==='vk'&&fragment.has('watch'))try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ let watches=new Set(),watchReady=false,watchError='',watchPending='',watchLoading=false;
+ const watchAuth=!!auth;
+ function activeWatch(f){return watches.has(f.id)||[...watches].some(k=>k.split('-')[0]===f.id.split('-')[0]&&[f.n,...f.aliases].includes(k.split('-')[1]))}
+ function watchCard(f){
+  if(['landed','cancel'].includes(f.state))return '';
+  const fallback=channel==='vk'?'https://vk.me/kod39media':'https://t.me/kod39_signal_bot?start=flights';
+  const enabled=activeWatch(f),busy=watchPending===f.id;
+  const bell='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 6-3 9h18c0-3-3-3-3-9M10 21h4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return '<section class="watch">'+(watchAuth?'<button data-watch="'+esc(f.id)+'" aria-pressed="'+enabled+'" '+(!watchReady||busy?'disabled':'')+'>'+bell+'<span>'+(!watchReady?(watchError?'Подписка недоступна':'Проверяем подписку…'):busy?'Сохраняем…':enabled?'Оповещение включено':'Оповестить о приземлении')+'</span><span class="switch" aria-hidden="true"></span></button>':'<a class="watch-link" href="'+fallback+'" rel="noreferrer">'+bell+' Оповестить о приземлении в «Сигнале»</a>')+
+   '<small aria-live="polite">'+(watchError?esc(watchError)+' <a href="'+fallback+'" rel="noreferrer">Открыть чат</a>':enabled?'Сообщение придёт в чат «Сигнала», даже если табло закрыто. Нажмите, чтобы выключить.':'Откройте чат, выберите «Храброво» → нужный рейс и подтвердите оповещение. Оно не включается автоматически.')+'</small></section>';
+ }
+ async function watchCall(action,flight){
+  if(!watchAuth||watchLoading)return;
+  watchLoading=true;
+  if(action!=='get')watchPending=flight;
+  watchError='';if(data)render();
+  try{
+   const res=await fetch('/flights/watch',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({auth,action,flight}),signal:AbortSignal.timeout(12000)});
+   const answer=await res.json();
+   if(Array.isArray(answer.watches))watches=new Set(answer.watches);
+   watchReady=res.status!==401&&res.status!==503;
+   if(!res.ok)watchError=answer.error||'Не удалось проверить подписку. Попробуйте позже.';
+  }catch{watchError='Не удалось проверить подписку. Откройте чат или повторите попытку.';watchReady=false}
+  finally{watchPending='';watchLoading=false;if(data)render();}
+ }
+
+ const plate=(short,place)=>{
+  const port=data?.ports?.[short],region=port&&data?.regions?.[port[0]],zone=port?.[3],weather=port?.[4]&&data?.weather?.[port[4]];
+  const showWeather=weather&&Number.isFinite(weather.temp)&&now()-weather.at>=-120000&&now()-weather.at<=7200000;
+  const dot=region&&Number.isFinite(port[1])&&Number.isFinite(port[2])?'<circle cx="'+port[1]+'" cy="'+port[2]+'" r="7" fill="#ffd49c" opacity=".22"/><circle cx="'+port[1]+'" cy="'+port[2]+'" r="3.3" fill="#ffe2b7" stroke="#38244f" stroke-width="1"/>':'';
+  const map=region?'<svg class="region-map" viewBox="0 0 120 84" role="img" aria-label="'+esc(region[0])+(dot?' · '+esc(short):'')+'"><path d="'+esc(region[1])+'" fill="#a5d6c3" fill-opacity=".29" stroke="#bcead9" stroke-width="1.25" fill-rule="evenodd" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>'+dot+'</svg><small class="region-name">'+esc(region[0])+'</small>':'';
+  const t=zone?'<span class="local-clock" data-zone="'+esc(zone)+'" aria-label="Местное время">'+esc(zoned(zone))+'</span>':'';
+  const w=showWeather?'<span class="port-weather" title="METAR '+esc(port[4])+' · '+esc(zoned(zone,weather.at))+' местного времени">'+(weather.temp>0?'+':'')+Math.round(weather.temp)+'°C'+(weather.description?' · '+esc(weather.description):'')+'</span>':'';
+  return '<div class="port"><b>'+esc(short||'✈')+'</b><span>'+esc(place)+'</span>'+map+t+w+(showWeather?'<small class="weather-stamp">METAR '+esc(zoned(zone,weather.at))+'</small>':'')+'</div>';
+ };
+ const progressByFlight=new Map();
+ function timed(f){if(mode!=='live')return null;
+  const key=f?.id;if(!key)return null;
+  let previous=progressByFlight.get(key);
+  if(previous===undefined){try{const saved=JSON.parse(sessionStorage.getItem('kod39-progress:'+key)||'null');if(saved&&now()-saved.at>=0&&now()-saved.at<4*3600000)previous=saved.progress}catch{}}
+  const x=schematicProgress(f,now(),previous);
+  if(x){
+   progressByFlight.set(key,x.progress);
+   try{sessionStorage.setItem('kod39-progress:'+key,JSON.stringify({progress:x.progress,at:now()}))}catch{}
+  }
+  return x;
+ }
+ // A small perspective renderer. Coordinates use metres, X along the runway, Y up.
+ const landings=new Map(),departures=new Map();
+ function showLanding(){
+  const canvas=$('touchdown');
+  if(!canvas)return;
+  const c=canvas.getContext('2d');if(!c){canvas.hidden=true;return}
+  const replay=$('replay'),takingOff=canvas.dataset.mode==='up',id=open+(takingOff?':up':':down');
+  const {sin,cos,PI,max,min}=Math,tau=2*PI;
+  const clamp=x=>max(0,min(1,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
+  const grad=(a,b,...colors)=>{
+   const g=c.createLinearGradient(0,a,0,b);
+   colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g;
+  };
+  function poly(points,color,stroke=false){
+   c.beginPath();for(const [x,y] of points)c.lineTo(x,y);
+   c.closePath();c.fillStyle=color;c.fill();
+   if(stroke){c.lineWidth=.85;c.strokeStyle=color;c.stroke()}
+  }
+  function dot(x,y,r,color){
+   c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,tau);c.fill();
+  }
+  function bulb(x,y,r,color){
+   dot(x,y,r*3,color+'22');dot(x,y,r*1.7,color+'55');dot(x,y,r,color);
+  }
+  const sky=grad(0,122,'#281946','#674486','#db8594','#ffbe82');
+  const field=grad(118,360,'#473452','#27203c','#16152d');
+  function frame(t){
+   const roll=ease((t-1.95)/1.4),orbit=ease(t/5.6);
+   const yaw=.17+.52*orbit,ca=cos(yaw),sa=sin(yaw);
+   const dist=66-12*orbit,focus=840;
+   const lift=takingOff?6.6*clamp((t-2.1)/3.5)**1.35:2.7*max(0,1-t/2.1)**1.35;
+   const pitch=takingOff?.144*ease((t-1.42)/1.32):.079*(1-roll)+.024*sin(PI*clamp(t/2.1));
+   const h=takingOff?lift+2.09:lift+2.18-.14*ease((t-2.1)/.18)+.05*ease((t-2.28)/.32);
+   const shift=-10*(1-ease(t/3.6))+2.1*orbit;
+   const travel=takingOff?24*t+4*t*t:62*t-3.1*max(0,t-2.1)**2;
+   function project(x,y,z){
+    const scale=focus/max(5,dist-sa*x-ca*z);
+    return [360+scale*(ca*x-sa*z),99+scale*(dist*.174-y)];
+   }
+   function body(x,y,z){
+    return project(shift-2+(x+2)*cos(pitch)-y*sin(pitch),h+y*cos(pitch)+(x+2)*sin(pitch),z);
+   }
+   const surface=(pts,col)=>poly(pts.map(p=>project(...p)),col);
+   const panel=(pts,col)=>poly(pts.map(p=>body(...p)),col);
+   c.fillStyle=sky;c.fillRect(0,0,720,128);
+   c.fillStyle=field;c.fillRect(0,122,720,238);
+   const sunX=535-45*orbit;
+   dot(sunX,93,61,'#ffb06820');dot(sunX,93,41,'#ffc07928');dot(sunX,93,25,'#ffe1ac');
+   for(let i=0;i<34;i++)dot((i*179+4)%720,5+i*43%77,i%3*.38+.45,'#fff2e690');
+   for(let i=0;i<90;i++){
+    const x=i*9-travel*.2%9;
+    c.fillStyle='#594063';c.fillRect(x,118-(i*43%9),11,13);
+    if(i%3===0)dot(x,120,1.3,'#ffde99');
+   }
+   const tower=145-74*orbit;
+   poly([[tower-6,124],[tower-4,83],[tower+4,83],[tower+7,124]],'#392949');
+   poly([[tower-11,91],[tower-17,75],[tower+17,75],[tower+11,91]],'#302341');
+   c.fillStyle='#ffd9aa';c.fillRect(tower-12,79,24,4);
+   c.fillStyle='#392949';c.fillRect(tower-1,57,2,20);bulb(tower,56,2,'#ff9071');
+   for(let i=0;i<76;i++)bulb((i*11+720-travel*.55%11)%720,132+i%2,1.3,i%4?'#ffe6b7':'#98dec9');
+   const road=(x,z,w,d,col)=>surface([[x,0,z],[x+w,0,z],[x+w,0,z+d],[x,0,z+d]],col);
+   road(-190,-19,275,38,grad(180,355,'#433c5c','#24223e'));
+   for(const z of [-18,18]){
+    road(-190,z,275,.22,'#afa4c4');
+    for(let i=-16;i<10;i++){
+     const x=8*i-travel%8,[u,v]=project(x,.18,z);
+     if(u>-5&&u<725&&v<370)bulb(u,v,1.1+(v-120)/94,t>2.1&&x<80*(t-2.1)-35?'#83f3c1':'#ffe6b4');
+    }
+   }
+   for(let i=-8;i<6;i++)road(i*15-travel%15,-.22,7,.44,'#e1daee');
+   for(let i=-1;i<2;i++){
+    const x=151-travel+i*120;
+    for(const z of [-13,6])road(x,z,9,7,'#c7bfdc');
+   }
+   // Contact shadow tightens as the main tyres meet the ground.
+   for(let k=3;k>=0;k--){
+    const pts=[];
+    for(let i=0;i<32;i++)pts.push([shift+cos(i*tau/32)*(17+k*.4),.01,sin(i*tau/32)*(1.8+lift*.5+k*.55)]);
+    surface(pts,'rgba(9,6,27,'+(.22/(1+lift))+')');
+   }
+   function tube(profile,z,colors){
+    for(let j=0;j<14;j++){
+     const a=PI*j/14,b=PI*(j+1)/14;
+     const line=k=>profile.map(([x,y,r])=>body(x,y+r*cos(k),z+r*sin(k)));
+     poly([...line(a),...line(b).reverse()],colors[j],true);
+    }
+   }
+   const white=['#ffdab8','#ffe8cb','#fff9ec','#fffdf7','#fffbfc','#fdf8ff','#f4eaff','#e9dcf9','#cfbfe4','#b9a2d4','#9783b6','#8069a5','#655288','#59467b'];
+   function wing(s){
+    panel([[3,-.55,s],[-5,.62,s*16],[-6.3,.62,s*16],[-3.4,-.92,s]],s>0?'#dcd2ee':'#aea1cf');
+    panel([[-3.4,-.92,s],[-6.3,.62,s*16],[-5.7,.64,s*16],[-2.2,-.55,s]],'#9787bc');
+    panel([[-5,.62,s*16],[-6,2,s*16.5],[-6.5,2,s*16.5],[-6.3,.62,s*16]],'#fe9b51');
+    bulb(...body(-5,.65,s*16),1.9,s>0?'#7effbd':'#ff7770');
+    panel([[1,-.28,s*5.7],[3,-.69,s*5.7],[.3,-1,s*5.7]],'#8f7cab');
+    tube([[-.7,-.91,.36],[.12,-.91,.58],[.8,-.91,.81],[3.3,-.91,.83],[3.58,-.91,.72]],s*5.7,white);
+    for(const [r,color] of [[.72,'#e7dafa'],[.61,'#211731'],[.45,'#493859'],[.19,'#b3a5cc']]){
+     const pts=[];for(let i=0;i<30;i++)pts.push([3.59,-.91+r*cos(i*tau/30),s*5.7+r*sin(i*tau/30)]);
+     panel(pts,color);
+    }
+   }
+   const tail=s=>panel([[-12,.8,s*.72],[-16,1.12,s*6],[-17,1.11,s*6],[-15,.61,s*.7]],'#cbc0e4');
+   tail(-1);wing(-1);
+   panel([[-10,1],[-15.1,6.45],[-16.65,6.45],[-15.85,.55]].map(([x,y])=>[x,y,0]),'#673892');
+   panel([[-14.5,5.8,0],[-15.1,6.45,0],[-16.65,6.45,0],[-16.55,5.8,0]],'#ffac60');
+   panel([[-15.8,2.4,.02],[-14.25,4.35,.02],[-14.4,3.35,.02],[-12.6,3,.02],[-14.6,2.85,.02]],'#96edbf');
+   for(const [x,z,r] of [[-2,-2,.49],[-2,2,.49],[12,0,.37]]){
+    const [u,v]=body(x,-.95,z),[a,b]=body(x,lift-h+r,z);
+    c.strokeStyle='#c1b6d2';c.lineWidth=3.4;c.beginPath();c.moveTo(u,v);c.lineTo(a,b);c.stroke();
+    const radius=r*focus/(dist-sa*(x+shift)-ca*z);
+    dot(a,b,radius,'#19152c');dot(a,b,radius*.48,'#9886ab');
+   }
+   tube([[-17,.54,.08],[-15,.53,.52],[-11,.15,1.18],[-8,0,1.55],[11,0,1.55],[13.2,-.04,1.46],[14.5,-.17,1.23],[15.4,-.34,.9],[16.4,-.47,.58],[16.95,-.5,.22],[17,-.5,.04]],0,white);
+   tail(1);
+   panel([[-13,.2,1],[-8,-.36,1.53],[10,-.36,1.53],[13,-.32,1.42],[11,-.62,1.44],[-8,-.62,1.44]],'#704398');
+   for(let i=-13;i<17;i++)if(i!==-2&&i!==1){
+    const [x,y]=body(i*.61,.37,1.53);c.fillStyle='#392d56';c.beginPath();c.ellipse(x,y,1.65,2.62,0,0,tau);c.fill();
+   }
+   for(let x of [-9,11.4])panel([[x-.35,.94,1.24],[x+.34,.94,1.24],[x+.34,-.6,1.46],[x-.35,-.6,1.46]],'#c5b7d5');
+   panel([[13.2,.7,1.22],[14.45,.65,.89],[15.51,.18,.3],[15.31,.04,.86],[13.2,.24,1.45]],'#302648');
+   panel([[14.22,.7,.98],[14.34,.7,.94],[14.6,.18,1.18],[14.5,.18,1.2]],'#f7e7dd');
+   wing(1);
+   if(t>2.12){
+    const glow=ease((t-2.12)/.65);
+    c.save();if(takingOff)c.translate(-545,0);c.globalAlpha=glow;
+    c.fillStyle='#271839';c.beginPath();if(c.roundRect)c.roundRect(565,20,134,54,10);else c.rect(565,20,134,54);c.fill();
+    c.font='bold 25px Arial';c.fillStyle='#fff0e2';c.fillText('КОД',576,56);
+    const digits=['1110111','0010101','1110111','0010001','1110111'];
+    for(let y=0;y<5;y++)for(let x=0;x<7;x++)if(digits[y][x]==='1'&&t>2.12+x*.086+y*.04)bulb(641+x*7,33+y*7,2.4,'#ffba6f');
+    c.restore();
+   }
+  }
+  let raf=0;
+  function play(repeat=false){
+   cancelAnimationFrame(raf);
+   if(repeat||!landings.has(id))landings.set(id,performance.now());
+   const start=landings.get(id),still=matchMedia('(prefers-reduced-motion: reduce)').matches&&!repeat;
+   let last=-100;
+   function tick(ms){
+    if(!canvas.isConnected)return;
+    const t=still?5.6:clamp((ms-start)/5600)*5.6;
+    if(ms-last>=32||t>=5.6){frame(t);last=ms}
+    if($('wish'))$('wish').style.opacity=ease((t-2.1)/.6);
+    if(t<5.6)raf=requestAnimationFrame(tick);
+   }
+   tick(performance.now());
+  }
+  replay.onclick=()=>play(true);
+  play();
+ }
+ function scene(f){if(mode==='snapshot')return '<div class="scene"><div class="line">'+plate(f.dir==='a'?f.portCode||f.iata:'KGD',f.dir==='a'?f.city:'Калининград')+plate(f.dir==='a'?'KGD':f.portCode||f.iata,f.dir==='a'?'Калининград':f.city)+'</div><p>Последняя проверка · '+hm(data.checked)+' КЛД</p></div>';
+  const otherCode=f.portCode||f.iata||'';
+  const local=plate('KGD','Калининград'),other=plate(otherCode||'✈',f.city);
+  const landed=f.state==='landed',held=['cancel','change','delay'].includes(f.state);
+  const start=f.actual||departures.get(f.id);
+  const up=f.dir==='d'&&f.state==='air'&&start&&now()>=start&&now()-start<300000;
+  const wish=up?pick(f,sendoffs):landed&&f.dir==='a'?pick(f,greetings):'';
+  const movie='<div class="scene arrival"><div class="line">'+(f.dir==='a'?other+local:local+other)+'</div><canvas id="touchdown" data-mode="'+(up?'up':'down')+'" width="720" height="360" aria-hidden="true"></canvas>'+
+   (wish?'<div id="wish">'+wish+'</div>':'')+'<div class="line"><p>'+esc(num(f.n))+' · '+esc(f.label)+'</p><button id="replay" aria-label="Повторить '+(up?'взлёт':'посадку')+'">↻ Повтор</button></div></div>';
+  if(landed)return movie;
+  const live=f.track&&now()-f.track.at<90000?f.track:null;
+  const path='M23 70 Q150 -35 277 70';
+  const estimate=timed(f);
+  const p=estimate?.progress??(landed?1:0);
+  const caption=f.arrivedAt?f.label:estimate?'По времени · до прилёта ≈ '+estimate.remaining+' мин':live?'В полёте · до прибытия ≈ '+live.km+' км':landed?'Самолёт приземлился':f.state==='air'?'В полёте · ждём обновления':f.label;
+  const x=23+254*p,y=70-210*p*(1-p),angle=Math.atan2(420*p-210,254)*180/Math.PI;
+
+  const marker=estimate||landed||(!['air','pending','change','cancel'].includes(f.state)&&now()<(f.expected||f.plan)&&f.dir==='d')||f.state==='boarding';
+  return (up?movie+'<div class="scene">':'<div class="scene"><div class="line">'+(f.dir==='a'?other+local:local+other)+'</div>')+
+   '<svg viewBox="0 0 300 92" aria-hidden="true"><path d="'+path+'" stroke="#ab8dcd" stroke-width="2" fill="none" stroke-dasharray="4 7" class="'+(live||estimate?'dash':'')+'"/>'+
+   [23,277].map(x=>'<circle cx="'+x+'" cy="70" r="10" opacity=".3" fill="#ecdbfa" class="'+(marker&&!live&&landed===(x===277)?'pulse':'')+'"/><circle cx="'+x+'" cy="70" r="4" fill="#f3d9b8"/>').join('')+
+   (marker?'<g id="jet" transform="translate('+x+' '+y+') rotate('+angle+')"><path transform="scale(.68)" d="'+plane+'" fill="'+(held?'#f7b271':'#fff')+'"/></g>':'')+
+   '</svg><p id="flightCaption">'+esc(num(f.n))+' · '+esc(caption)+'</p></div>';
+ }
+ function animateTrack(){
+  const jet=$('jet'),f=data?.rows.find(r=>r.id===open);
+  if(!jet||!timed(f))return;
+  function advance(){
+   if(!jet.isConnected)return;
+   const estimate=timed(f);
+   if(!estimate){jet.remove();$('flightCaption').textContent=num(f.n)+' · Ждём подтверждения прилёта';return}
+   const p=estimate.progress;
+   jet.setAttribute('transform','translate('+(23+254*p)+' '+(70-210*p*(1-p))+') rotate('+(Math.atan2(420*p-210,254)*180/Math.PI)+')');
+   $('flightCaption').textContent=num(f.n)+' · По времени · до прилёта ≈ '+estimate.remaining+' мин';
+   setTimeout(advance,1000);
+  }
+  advance();
+ }
+ function pick(f,list){
+  return list[[...f.id].reduce((n,x)=>(n*31+x.charCodeAt(0))>>>0,0)%list.length];
+ }
+ const greetings=['Добро пожаловать в Калининград!','Калининград встречает вас!','С прилётом в Калининград!','Привет с Балтики! Вы в Калининграде'];
+ const sendoffs=['Счастливого пути и до новых встреч!','Приятного полёта! До встречи на Балтике','Лёгкого полёта! Возвращайтесь в Калининград','Счастливого пути! Балтика будет скучать'];
+ const routes=[
+  ['Где остановиться',[
+   ['Академическая','На Артиллерийской, есть парковка','Артиллерийская, 62',54.732700,20.553801,'https://ranepa-hotel.ru/'],
+   ['Калининград','В центре','Ленинский проспект, 81',54.712002,20.509300,'https://hotelkaliningrad.ru/'],
+   ['ibis Калининград Центр','Для деловой поездки','Московский проспект, 52',54.709132,20.506754,'https://accor.ru/kaliningrad/ibis-kaliningrad-center/'],
+   ['Кайзерхоф','У реки, со спа','Октябрьская, 6а',54.702999,20.515706,'https://kaiserhof-hotel.com/booking/'],
+   ['Crystal House','У Нижнего озера','Сергеева, 4',54.715193,20.515662,'https://crystalhousehotel.ru/ru/']]],
+  ['Где поесть',[
+   ['Хмель','Ресторан-пивоварня','пл. Победы, 10, 2-й этаж',54.719778,20.503840],
+   ['Тётка Фишер','Немецкая кухня','Шевченко, 11а',54.711608,20.511826]]],
+  ['Что посмотреть',[
+   ['Музей янтаря','Башня Дона','пл. Василевского, 1',54.722105,20.523030],
+   ['Музей Мирового океана','Корабли у набережной','наб. Петра Великого, 1',54.706668,20.500011]]]
+ ];
+ function guide(f){if(mode==='snapshot')return '';
+  const arrival=f.dir==='a'&&f.state==='landed';
+  if(!arrival&&!(f.dir==='d'&&f.state==='air'))return '';
+  const link=(url,title,cl='')=>'<a target="_blank" rel="noopener noreferrer" class="'+cl+'" href="'+esc(url)+'">'+title+'</a>';
+  const taxi=(lat,lon)=>'https://3.redirect.appmetrica.yandex.com/route?ref=kodsignal&appmetrica_tracking_id=25395763362139037'+(lat?'&end-lat='+lat+'&end-lon='+lon:'');
+  const place=([name,tag,address,lat,lon,site])=>'<div class="place"><b>'+name+'</b> · '+tag+'<small>'+address+'</small>'+(site?link(site,'Номера и цены'):'')+link(taxi(lat,lon),'Такси → '+name)+'</div>';
+  const tip=pick(f,arrival?['У Музея янтаря ищите бабушку Марту. Подсказка — она хомлин и помещается на ладони','У Медового моста замедлите шаг. На перилах сидит дедушка Карл','Сколько оттенков у Балтики? Попробуйте сосчитать за одну прогулку по берегу']:['Не успели найти дедушку Карла на Медовом мосту? Вот и повод вернуться','Оставьте на следующий раз закат в Светлогорске. Желательно с местом в первом ряду','В следующий раз попробуйте узнать Балтику по звуку. Для этого придётся вернуться']);
+  return '<section class="guide">'+(!arrival&&!f.actual&&!departures.has(f.id)?'<b>'+pick(f,sendoffs)+'</b>':'')+(arrival?link(taxi(),'Открыть Яндекс Go →','go')+'<small>Выберите место ниже или введите адрес в Яндекс Go. Проверьте точку подачи и подтвердите заказ в Яндексе</small>'+
+   routes.map(([title,items],i)=>'<details data-panel="'+i+'"><summary>'+title+'</summary>'+(i?items.map(place).join(''):
+    '<small>Категории ориентировочные. Стоимость зависит от дат и типа номера</small>'+
+    [['Экономно',0,2],['Средний бюджет',2,3],['Премиум',3,5]].map(([label,start,end])=>'<details class="tier" data-panel="hotel'+start+'"><summary>'+label+'</summary>'+items.slice(start,end).map(place).join('')+'</details>').join(''))+'</details>').join(''):'')+
+   '<details data-panel="39"><summary>КОД 39 · Хочу в Калининград</summary><div class="place">'+tip+'</div></details>'+
+   '<div class="follow">Подписаться на КОД 39<br>'+link('https://t.me/kod39','Telegram')+link('https://vk.ru/kod39media','ВКонтакте')+'</div></section>';
+ }
+ function detail(f){
+  const line=(label,val)=>val?'<p><span>'+label+'</span>'+esc(val)+'</p>':'';
+  const movement=f.dir==='a'?'Прилёт':'Вылет';
+  return '<div class="detail">'+scene(f)+watchCard(f)+guide(f)+'<div class="grid">'+
+   line(movement+' по плану',dm(f.plan)+' · '+hm(f.plan))+line('Статус',f.label)+line('Фактический вылет',f.actual?hm(f.actual)+' КЛД':'')+line('Прибытие',f.arrivedAt?hm(f.arrivedAt)+' КЛД':'')+
+   (f.expected?line('Расчётное время',dm(f.expected)+' · '+hm(f.expected)):'')+
+   line('Стойки в Храброво',f.desk)+line('Выход в Храброво',f.gate)+line('Авиакомпания',f.company)+line('Аэропорт '+(f.dir==='a'?'вылета':'прилёта'),f.airport||f.city)+
+   line('Другие номера рейса',f.aliases.map(num).join(', '))+'</div>'+
+   (f.remote&&!f.track&&f.remote.report.toLowerCase()!=='по расписанию'?'<div class="remote"><b>'+esc(f.remote.place)+'</b><br>'+esc(f.remote.report)+'<small>'+hm(f.remote.at)+' КЛД</small></div>':'');
+ }
+ function row(f){
+  const alt=f.expected&&f.expected!==f.plan;
+  const t=alt?'<s>'+hm(f.plan)+'</s><br><small>'+hm(f.expected)+'</small>':hm(f.plan);
+  const extra=dm(f.expected||f.plan)!==dm(now())?'<span class="sub">'+dm(f.expected||f.plan)+'</span>':'';
+  const desc=[num(f.n),f.country,f.iata||f.airport,f.company].filter(Boolean).join(' · ');
+  return '<article id="'+esc(f.id)+'" class="'+(open===f.id?'open':'')+'"><button class="row" aria-expanded="'+(open===f.id)+'"><span class="time">'+t+extra+'</span><span><strong>'+esc(f.city)+'</strong><span class="sub">'+esc(desc)+'</span></span><span class="badge '+esc(f.state)+'">'+esc(f.label)+'</span><span aria-hidden="true" class="chev">›</span></button>'+(open===f.id?detail(f):'')+'</article>';
+ }
+ function render(jump=false){
+  const q=tidy($('q').value),old=open&&$(open),before=old?old.getBoundingClientRect().top:NaN;
+  const focused=document.activeElement?.closest('article')?.id;
+  const list=(data?.rows||[]).filter(f=>!foreign||f.international).filter(f=>!q||[f.country,f.n,...f.aliases,f.city,f.iata,f.airport,f.company].some(s=>tidy(s).includes(q)));
+  for(const d of ['a','d']){
+   $(d).setAttribute('aria-pressed',String(d===dir));
+   $(d+'n').textContent=data?' · '+list.filter(f=>f.dir===d).length:'';
+  }
+  if(!data){$('rows').innerHTML='<div class="empty">'+(failed?'Нет связи с табло. Пробуем снова…':'Загружаем рейсы…')+'</div>';$('pick').hidden=true;return}
+  $('pick').hidden=false;
+  const group=list.filter(f=>f.dir===dir);
+  let rows=group;
+  if(!all&&!q&&!foreign){
+   const active=group.filter(f=>f.id===open||(!['landed','cancel'].includes(f.state)&&(f.expected||f.plan)>=now()-1800000)||['air','pending','delay','boarding','checkin'].includes(f.state));
+   if(active.length)rows=active;
+  }
+  $('title').textContent=q?'Результаты поиска':foreign?'Сегодня и завтра':rows===group?'Все рейсы':'Ближайшие рейсы';
+  $('toggle').hidden=foreign||!!q||!group.length;
+  $('toggle').textContent=all?'Ближайшие':'Все за день';
+  const panels=[...($(open)?.querySelectorAll('details[open]')||[])].map(el=>el.dataset.panel);
+  $('rows').innerHTML=rows.map(row).join('')||'<div class="empty">'+(q?'По вашему запросу здесь рейсов нет.':'Для этого направления сейчас нет данных.')+
+   (list.length?'<br><button id="swap">Смотреть '+(dir==='a'?'вылеты':'прилёты')+' →</button>':' Попробуйте указать другой номер или город.')+'</div>';
+  for(const el of document.querySelectorAll('details[data-panel]'))el.open=panels.includes(el.dataset.panel);
+  showLanding();animateTrack();
+  if($('swap'))$('swap').onclick=()=>select(dir==='a'?'d':'a');
+  if(focused)$(focused)?.querySelector('button').focus({preventScroll:true});
+  if(open&&$(open)){
+   if(jump)$(open).scrollIntoView({block:'start'});
+   else if(Number.isFinite(before))window.scrollBy(0,$(open).getBoundingClientRect().top-before);
+  }
+  $('notice').hidden=!open||!!$(open);
+  if(!$('notice').hidden)$('notice').textContent='Выбранного рейса сейчас нет на табло. Проверьте дату и номер у авиакомпании.';
+ }
+ function select(d){dir=d;open='';all=false;render()}
+ for(const d of ['a','d'])$(d).onclick=()=>select(d);
+ $('q').oninput=()=>{
+  open='';all=false;render();
+  if($(dir+'n').textContent===' · 0'&&$('swap'))$('swap').click();
+ };
+ $('intl').onclick=()=>{
+  foreign=!foreign;open='';all=false;$('q').value='';
+  $('intl').setAttribute('aria-pressed',String(foreign));$('intl').textContent=foreign?'✓ Международные · Показать все':'Международные рейсы';
+  render();if($('swap'))$('swap').click();
+ };
+ $('toggle').onclick=()=>{all=!all;open='';render()};
+ $('top').onclick=()=>window.scrollTo(0,0);
+ $('rows').onclick=e=>{
+  const btn=e.target.closest('button[data-watch]');
+  if(btn){const f=data?.rows.find(x=>x.id===btn.dataset.watch);if(f&&watchReady&&!watchPending)watchCall(activeWatch(f)?'off':'on',f.id);return}
+  const entry=e.target.closest('button.row')?.parentElement;if(!entry)return;
+  const id=entry.id;open=open===id?'':id;render(!!open);
+  if(!open)$(id)?.querySelector('button').focus({preventScroll:true});
+ };
+
+ function offline(){
+  failed=true;data=null;
+  $('stamp').textContent='Нет свежих данных';$('stamp').className='bad';
+  $('notice').textContent='Связь прервалась. Проверьте статус на сайте Храброво или у перевозчика.';
+  $('notice').hidden=false;render();
+ }
+ async function refresh(){
+  if(fetching||document.hidden)return;
+  fetching=true;clearTimeout(scheduled);
+  const c=new AbortController(),timer=setTimeout(()=>c.abort(),9500);
+  $('reload').disabled=true;$('reload').textContent='Проверяем…';
+  try{
+   const selected=await chooseBoard(fetch,"https://kod39-signal-vk.aderpil21.workers.dev/flights/data",'snapshot.json?t='+Math.floor(Date.now()/30000),Date.now(),c.signal);
+   const next=selected.next,previousMode=mode;mode=selected.mode;delta=0;
+   const changed=data?.checked!==next.checked||previousMode!==mode;
+   const previous=data?.rows.find(f=>f.id===open);
+   if(previous?.dir==='d'&&['plan','delay','boarding','checkin','closed'].includes(previous.state)&&next.rows.some(f=>f.id===open&&f.state==='air')&&!departures.has(open))departures.set(open,now());
+   data=next;failed=false;retry=0;
+   $('stamp').textContent=(mode==='snapshot'?'Резервная копия · ':'Проверено ')+hm(data.checked)+' КЛД';$('stamp').className=mode==='snapshot'?'bad':'';
+   clock();if(changed)render(first);first=false;
+  }catch{offline();retry++}
+  finally{
+   clearTimeout(timer);fetching=false;$('reload').disabled=false;$('reload').textContent='↻ Обновить';
+   scheduled=setTimeout(refresh,Math.min(30000,failed?4000*2**Math.min(3,retry-1):30000));
+  }
+ }
+ $('reload').onclick=()=>{refresh();if(watchAuth&&!watchPending)watchCall('get')};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(data&&now()-data.checked>=(mode==='snapshot'?720000:90000))offline();refresh();if(watchAuth&&!watchPending)watchCall('get')}else clearTimeout(scheduled)});
+ window.addEventListener('online',refresh);window.addEventListener('offline',offline);
+ setInterval(()=>{clock();if(data&&now()-data.checked>=(mode==='snapshot'?720000:90000))offline()},5000);
+ clock();refresh();if(watchAuth)watchCall('get');
+})("M22 0 Q21 -3 13 -3 L6 -3 -5 -18 -9 -18 -5 -3 -15 -2 -19 -8 -22 -8 -20 0 -22 8 -19 8 -15 2 -5 3 -9 18 -5 18 6 3 13 3 Q21 3 22 0Z","vk",(function schematicProgress(f,now,previous=0){
+ if(!f||f.state!=='air')return null;
+ const local=f.expected||f.plan;
+ const start=f.dir==='a'?(f.remote?.actual||f.leg?.start||f.remote?.schedule):(f.actual||f.leg?.start||local);
+ const end=f.dir==='a'?local:(f.leg?.end||f.remote?.schedule);
+ if(!Number.isFinite(start)||!Number.isFinite(end)||end-start<10*60000||end-start>14*3600000||now<start||now>=end)return null;
+ return {progress:Math.min(.985,Math.max(0,Number.isFinite(previous)?previous:0,(now-start)/(end-start))),start,end,remaining:Math.ceil((end-now)/60000)};
+}))</script></body></html>
