@@ -105,6 +105,91 @@ async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal,onReser
  const fallback=await reserve;if(fallback)return fallback;
  throw Error('board unavailable');
 }
+
+/** Match the exact airport data first; never assign an unresolved Moscow flight to SVO or DME. */
+function flightMatchesQuery(f,input){
+ const norm=x=>String(x??'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');
+ const trans=x=>norm(x).replace(/[а-я]/g,c=>({а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'})[c]);
+ const aliases={
+ KGD:['Храброво','Khrabrovo','Калининград','Kaliningrad'],
+ SVO:['Шереметьево','Sheremetyevo','Sheremetievo','Sheremetevo','Шереметево'],
+ DME:['Домодедово','Domodedovo'],
+ VKO:['Внуково','Vnukovo'],
+ ZIA:['Жуковский','Zhukovsky','Zhukovskiy'],
+ LED:['Пулково','Pulkovo','Санкт-Петербург','Санкт Петербург','Saint Petersburg','St Petersburg','Петербург','Питер','SPB'],
+ SVX:['Кольцово','Koltsovo','Kolcovo','Екатеринбург','Ekaterinburg','Yekaterinburg'],
+ PEE:['Большое Савино','Bolshoe Savino','Bolshoye Savino','Пермь','Perm'],
+ TJM:['Рощино','Roshchino','Roschino','Тюмень','Tyumen'],
+ CEE:['Череповец','Cherepovets'],
+ KZN:['Казань','Kazan'],
+ AER:['Адлер','Adler','Сочи','Sochi'],
+ UFA:['Уфа','Ufa'],
+ KUF:['Курумоч','Kurumoch','Самара','Samara'],
+ GOJ:['Стригино','Strigino','Нижний Новгород','Nizhny Novgorod'],
+ MMK:['Мурмаши','Murmashi','Мурманск','Murmansk'],
+ ARH:['Талаги','Talagi','Архангельск','Arkhangelsk'],
+ OVB:['Толмачево','Толмачёво','Tolmachevo','Новосибирск','Novosibirsk'],
+ KJA:['Емельяново','Yemelyanovo','Emelyanovo','Красноярск','Krasnoyarsk'],
+ IKT:['Иркутск','Irkutsk'],
+ VOG:['Гумрак','Gumrak','Волгоград','Volgograd'],
+ GSV:['Гагарин','Gagarin','Саратов','Saratov'],
+ KVX:['Победилово','Pobedilovo','Киров','Kirov'],
+ CEK:['Баландино','Balandino','Челябинск','Chelyabinsk'],
+ OMS:['Омск','Omsk'],
+ REN:['Оренбург','Orenburg'],
+ SGC:['Сургут','Surgut'],
+ KRR:['Пашковский','Pashkovsky','Краснодар','Krasnodar'],
+ MCX:['Уйташ','Uytash','Махачкала','Makhachkala'],
+ MRV:['Минеральные Воды','Mineralnye Vody'],
+ GRV:['Грозный','Grozny'],
+ ASF:['Астрахань','Astrakhan'],
+ ULV:['Ульяновск','Ulyanovsk'],
+ PES:['Бесовец','Besovets','Петрозаводск','Petrozavodsk'],
+ PKV:['Псков','Pskov'],
+ MSQ:['Минск','Minsk','Национальный аэропорт Минск'],
+ SSH:['Шарм-эль-Шейх','Шарм-эш-Шейх','Шарм эль Шейх','Sharm el Sheikh','Sharm el-Sheikh'],
+ HRG:['Хургада','Hurghada'],
+ IST:['Стамбул','Istanbul','Istanbul Airport'],
+ SAW:['Сабиха Гёкчен','Sabiha Gokcen','Сабиха'],
+ AYT:['Анталья','Анталия','Antalya'],
+ DLM:['Даламан','Dalaman'],
+ ESB:['Эсенбога','Esenboga','Анкара','Ankara'],
+ ADB:['Измир','Izmir'],
+ EVN:['Звартноц','Zvartnots','Ереван','Yerevan'],
+ GYD:['Гейдар Алиев','Heydar Aliyev','Баку','Baku'],
+ TAS:['Ташкент','Tashkent'],
+ SKD:['Самарканд','Samarkand'],
+ ALA:['Алматы','Almaty'],
+ NQZ:['Астана','Astana'],
+ BSZ:['Манас','Manas','Бишкек','Bishkek','FRU'],
+ TBS:['Тбилиси','Tbilisi'],BUS:['Батуми','Batumi'],KUT:['Кутаиси','Kutaisi'],
+ WAW:['Шопен','Chopin','Варшава','Warsaw'],GDN:['Гданьск','Gdansk'],BER:['Берлин','Berlin'],
+ MOW:['Москва','Moscow','Moskva'],
+ };
+ const raw=String(input??'').trim();if(!raw)return true;
+ const inferred=[String(f?.iata||'').toUpperCase(),String(f?.portCode||'').toUpperCase()].filter(x=>/^[A-Z]{3}$/.test(x));
+ const names=[f?.airport,f?.remote?.place,f?.city].filter(Boolean).map(norm);
+ // Exact named airport from actual source text, even when IATA is missing.
+ const codes=new Set(['KGD',...inferred]);
+ for(const [k,values] of Object.entries(aliases)){
+  if(k==='KGD'||k==='MOW')continue;
+  const exact=values.slice(0,(['SVO','DME','VKO','ZIA'].includes(k)?values.length:2)).map(norm);
+  if(['SVO','DME','VKO','ZIA'].includes(k)&&inferred.some(c=>['SVO','DME','VKO','ZIA'].includes(c)&&c!==k))continue;
+  if(names.some(v=>exact.some(n=>n.length>3&&v.includes(n))))codes.add(k);
+ }
+ if(codes.has('SVO')||codes.has('DME')||codes.has('VKO')||codes.has('ZIA')||names.some(n=>n.includes('москва')||n.includes('moscow')||n.includes('moskva')))codes.add('MOW');
+ const fields=[f?.country,f?.n,...(f?.aliases||[]),f?.city,f?.iata,f?.portCode,f?.airport,f?.remote?.place,f?.company,...[...codes].flatMap(c=>[c,...(aliases[c]||[])])].filter(Boolean);
+ const values=fields.flatMap(v=>[norm(v),trans(v)]),q=norm(raw),qt=trans(raw);
+ if(!q)return true;
+ const words=raw.toUpperCase().split(/[,;\/\s]+/).filter(Boolean);
+ if(words.length>1&&words.every(w=>/^[A-Z]{3}$/.test(w)))return words.some(w=>codes.has(w));
+ if(/^[A-Z]{3}$/i.test(raw)&&Object.hasOwn(aliases,raw.toUpperCase()))return codes.has(raw.toUpperCase());
+ const moscowName=['SVO','DME','VKO','ZIA'].find(c=>aliases[c].some(v=>norm(v)===q||trans(v)===qt));if(moscowName)return codes.has(moscowName);
+ if(values.some(v=>v.includes(q)||v.includes(qt)))return true;
+ const terms=raw.split(/[,;\/\s]+/).map(x=>[norm(x),trans(x)]).filter(x=>x[0]);
+ return terms.length>1&&terms.every(([n,t])=>values.some(v=>v.includes(n)||v.includes(t)));
+}
+
 (function client(plane,channel,schematicProgress){
  const $=id=>document.getElementById(id);
  const esc=s=>String(s??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[k]);
@@ -409,9 +494,9 @@ async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal,onReser
   return '<article id="'+esc(f.id)+'" class="'+(open===f.id?'open':'')+'"><button class="row" aria-expanded="'+(open===f.id)+'"><span class="time">'+t+extra+'</span><span><strong>'+esc(f.city)+'</strong><span class="sub">'+esc(desc)+'</span></span><span class="badge '+esc(f.state)+'">'+esc(f.label)+'</span><span aria-hidden="true" class="chev">›</span></button>'+(open===f.id?detail(f):'')+'</article>';
  }
  function render(jump=false){
-  const q=tidy($('q').value),old=open&&$(open),before=old?old.getBoundingClientRect().top:NaN;
+  const rawQuery=$('q').value,q=tidy(rawQuery),old=open&&$(open),before=old?old.getBoundingClientRect().top:NaN;
   const focused=document.activeElement?.closest('article')?.id;
-  const list=(data?.rows||[]).filter(f=>!foreign||f.international).filter(f=>!q||[f.country,f.n,...f.aliases,f.city,f.iata,f.airport,f.company].some(s=>tidy(s).includes(q)));
+  const list=(data?.rows||[]).filter(f=>!foreign||f.international).filter(f=>!q||flightMatchesQuery(f,rawQuery));
   for(const d of ['a','d']){
    $(d).setAttribute('aria-pressed',String(d===dir));
    $(d+'n').textContent=data?' · '+list.filter(f=>f.dir===d).length:'';

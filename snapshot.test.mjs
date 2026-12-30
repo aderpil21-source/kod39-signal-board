@@ -26,3 +26,13 @@ test('inline reserve usable independently even if both network requests fail',as
  assert.equal(reserveBoard(reserve,now).mode,'schedule');
  await assert.rejects(chooseBoard(async()=>{throw Error('network blocked')},'live','reserve',now));
 });
+
+test('actual public HTML matches airport name, IATA, translit, flight number and unresolved Moscow safely',async()=>{
+ const {readFile}=await import('node:fs/promises');const h=await readFile('flights/index.html','utf8'),a=h.indexOf('/** Match the exact airport data'),b=h.indexOf('(function client',a);
+ assert(a>=0&&b>a);const match=new Function(h.slice(a,b)+'\nreturn flightMatchesQuery')();
+ const dme={iata:'DME',portCode:'DME',city:'Москва',airport:'Домодедово',n:'U6372',aliases:[]},svo={iata:'SVO',city:'Москва',n:'SU1001',aliases:[]},mow={iata:'MOW',city:'Москва',n:'S71212',aliases:[]};
+ for(const q of ['DME','dMe','Домодедово','Domodedovo','Москва DME','SVO DME','U6 372','Moscow'])assert(match(dme,q),q);
+ for(const q of ['SVO','Шереметьево','Sheremetyevo','СУ1001'])assert(match(svo,q),q);
+ assert(!match(mow,'DME'));assert(!match(svo,'Домодедово'));assert(match({portCode:'LED',city:'Санкт-Петербург',aliases:[]},'Pulkovo'));
+ assert(h.includes('flightMatchesQuery(f,rawQuery)'));
+});
