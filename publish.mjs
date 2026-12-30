@@ -30,7 +30,7 @@ const elems=new Map(),element=id=>{
  if(!elems.has(id))elems.set(id,{textContent:id==='board-reserve'?JSON.stringify(snap):'',innerHTML:'',value:'',style:{},setAttribute(){},addEventListener(){},getBoundingClientRect(){return {top:0}},focus(){}});
  return elems.get(id);
 };
-const doc={hidden:false,getElementById:element,querySelectorAll:()=>[],addEventListener(){},activeElement:null};
+const doc={hidden:false,getElementById:id=>!id||['touchdown','jet','replay','swap'].includes(id)?null:element(id),querySelectorAll:()=>[],addEventListener(){},activeElement:null};
 const win={addEventListener(){},scrollTo(){}};
 new Script(js).runInNewContext({document:doc,window:win,location:{search:'',hash:'',origin:'https://signal.kod39media.ru',pathname:'/flights/'},history:{replaceState(){}},URLSearchParams,URL,AbortController,fetch:()=>new Promise(()=>{}),setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,Intl,Date,Math,console,sessionStorage:{getItem:()=>null,setItem(){}},requestAnimationFrame:()=>0,cancelAnimationFrame(){}});
 assert.match(element('stamp').textContent,/Резервная копия/);assert.match(element('rows').innerHTML,/class="row"/);
