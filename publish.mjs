@@ -1,5 +1,6 @@
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {Script} from 'node:vm';
 import {sanitizeBoard} from './snapshot.mjs';
 const upstream='https://kod39-signal-vk.aderpil21.workers.dev/flights/data';
 const r=await fetch(upstream,{signal:AbortSignal.timeout(20000),headers:{Accept:'application/json'},redirect:'error'});
@@ -10,6 +11,8 @@ const snap=sanitizeBoard(JSON.parse(raw));
 if(Date.now()-snap.checked>90000)throw Error('Public board is stale: keep previous Pages deployment');
 const html=await readFile('flights/index.html','utf8'),js=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 if(!js||!html.includes('KOD39_SCRIPT_HASH'))throw Error('Invalid public board template');
+new Script(js); // syntax verification of shipped client
+if(!js.includes("location.origin==='https://signal.kod39media.ru'")||!js.includes("history.replaceState")||!js.includes("credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'")||!js.includes('watchAuth&&watchReady'))throw Error('Missing branded auth boundary');
 const hash=createHash('sha256').update(js).digest('base64');
 await mkdir('dist/flights',{recursive:true});
 await writeFile('dist/.nojekyll','');

@@ -40,7 +40,7 @@ a{color:#573374;text-underline-offset:3px}.note a{color:inherit}#top{font-size:1
 <div id="notice" hidden role="alert"></div><div class="pick" id="pick" hidden><b id="title"></b><button id="toggle"></button></div>
 <div id="rows"><noscript>Для обновления табло включите JavaScript или откройте сайт Храброво</noscript></div>
 <div class="foot"><a href="https://kgdavia.ru/passengers/information/timetable/" rel="noreferrer">Сайт аэропорта ↗</a><button id="top">Наверх ↑</button></div>
-<p class="note">Проверяем онлайн-табло каждые 30 секунд, пока оно открыто. При недоступной прямой связи показываем резервный снимок с временем последней проверки; обновление снимка может задерживаться. Если он устарел более чем на 12 минут, данные не показываются. Аэропорты могут передавать сведения с задержкой. Пометка «Только расписание» означает, что фактический статус пока неизвестен. Местное время и наблюдения METAR приведены для каждого аэропорта, если доступны. Положение самолёта на схеме рассчитывается по времени, это не карта GPS. Оповещение о приземлении включается после выбора рейса и подтверждения в чате «Сигнала».</p><details class="note"><summary>Лицензия на данные</summary><p>Позиции самолётов · <a href="https://www.adsb.lol/">ADSB.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></p><p>Границы регионов · <a href="https://www.naturalearthdata.com/">Natural Earth</a>; координаты · <a href="https://ourairports.com/data/">OurAirports</a> (public domain). Часовые зоны · timezonefinder / <a href="https://github.com/evansiroky/timezone-boundary-builder">Timezone Boundary Builder</a>, © OpenStreetMap contributors. <a href="geo-data.json">Производный набор данных</a> · ODbL 1.0. Наблюдения погоды · <a href="https://aviationweather.gov/data/api/">Aviation Weather Center</a>, METAR.</p></details></main>
+<p class="note">Проверяем онлайн-табло каждые 30 секунд, пока оно открыто. При недоступной прямой связи показываем резервный снимок с временем последней проверки; обновление снимка может задерживаться. Если он устарел более чем на 12 минут, данные не показываются. Аэропорты могут передавать сведения с задержкой. Пометка «Только расписание» означает, что фактический статус пока неизвестен. Местное время и наблюдения METAR приведены для каждого аэропорта, если доступны. Положение самолёта на схеме рассчитывается по времени, это не карта GPS. Если табло открыто из чата «Сигнала» и связь доступна, оповещение включается прямо в карточке. Иначе откройте чат и подтвердите выбор рейса.</p><details class="note"><summary>Лицензия на данные</summary><p>Позиции самолётов · <a href="https://www.adsb.lol/">ADSB.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></p><p>Границы регионов · <a href="https://www.naturalearthdata.com/">Natural Earth</a>; координаты · <a href="https://ourairports.com/data/">OurAirports</a> (public domain). Часовые зоны · timezonefinder / <a href="https://github.com/evansiroky/timezone-boundary-builder">Timezone Boundary Builder</a>, © OpenStreetMap contributors. <a href="geo-data.json">Производный набор данных</a> · ODbL 1.0. Наблюдения погоды · <a href="https://aviationweather.gov/data/api/">Aviation Weather Center</a>, METAR.</p></details></main>
 <script>function sanitizeBoard(input, now = Date.now()) {
  const MAX=12*60_000, text=(v,n=180)=>typeof v==='string'?v.slice(0,n):'';
  const time=v=>Number.isFinite(v)&&v>0?v:undefined;
@@ -99,9 +99,11 @@ async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal) {
  // Telegram supplies signed initData; VK private-chat links carry a short-lived
  // signed session in the fragment (not a query, referrer, or storage key).
  const fragment=new URLSearchParams(location.hash.slice(1));
- const auth=''; if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{};
+ const signed=fragment.get('watch')||'';
+ const auth=location.origin==='https://signal.kod39media.ru'&&/^\d{1,10}\.\d{13}\.[a-f0-9]{32}\.[a-f0-9]{64}$/.test(signed)?signed:'';
+ if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{};
  // Keep the VK session capability in memory, not in a copied address or referrer.
- if(channel==='vk'&&fragment.has('watch'))try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ 
  let watches=new Set(),watchReady=false,watchError='',watchPending='',watchLoading=false;
  const watchAuth=!!auth;
  function activeWatch(f){return watches.has(f.id)||[...watches].some(k=>k.split('-')[0]===f.id.split('-')[0]&&[f.n,...f.aliases].includes(k.split('-')[1]))}
@@ -110,7 +112,7 @@ async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal) {
   const fallback=channel==='vk'?'https://vk.me/kod39media':'https://t.me/kod39_signal_bot?start=flights';
   const enabled=activeWatch(f),busy=watchPending===f.id;
   const bell='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 6-3 9h18c0-3-3-3-3-9M10 21h4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  return '<section class="watch">'+(watchAuth?'<button data-watch="'+esc(f.id)+'" aria-pressed="'+enabled+'" '+(!watchReady||busy?'disabled':'')+'>'+bell+'<span>'+(!watchReady?(watchError?'Подписка недоступна':'Проверяем подписку…'):busy?'Сохраняем…':enabled?'Оповещение включено':'Оповестить о приземлении')+'</span><span class="switch" aria-hidden="true"></span></button>':'<a class="watch-link" href="'+fallback+'" rel="noreferrer">'+bell+' Оповестить о приземлении в «Сигнале»</a>')+
+  return '<section class="watch">'+(watchAuth&&watchReady?'<button data-watch="'+esc(f.id)+'" aria-pressed="'+enabled+'" '+(!watchReady||busy?'disabled':'')+'>'+bell+'<span>'+(!watchReady?(watchError?'Подписка недоступна':'Проверяем подписку…'):busy?'Сохраняем…':enabled?'Оповещение включено':'Оповестить о приземлении')+'</span><span class="switch" aria-hidden="true"></span></button>':'<a class="watch-link" href="'+fallback+'" rel="noreferrer">'+bell+' Оповестить о приземлении в «Сигнале»</a>')+
    '<small aria-live="polite">'+(watchError?esc(watchError)+' <a href="'+fallback+'" rel="noreferrer">Открыть чат</a>':enabled?'Сообщение придёт в чат «Сигнала», даже если табло закрыто. Нажмите, чтобы выключить.':'Откройте чат, выберите «Храброво» → нужный рейс и подтвердите оповещение. Оно не включается автоматически.')+'</small></section>';
  }
  async function watchCall(action,flight){
@@ -119,10 +121,10 @@ async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal) {
   if(action!=='get')watchPending=flight;
   watchError='';if(data)render();
   try{
-   const res=await fetch('/flights/watch',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({auth,action,flight}),signal:AbortSignal.timeout(12000)});
+   const res=await fetch('https://kod39-signal-vk.aderpil21.workers.dev/flights/watch',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',body:JSON.stringify({auth,action,flight}),signal:AbortSignal.timeout(12000)});
    const answer=await res.json();
    if(Array.isArray(answer.watches))watches=new Set(answer.watches);
-   watchReady=res.status!==401&&res.status!==503;
+   watchReady=res.ok;
    if(!res.ok)watchError=answer.error||'Не удалось проверить подписку. Попробуйте позже.';
   }catch{watchError='Не удалось проверить подписку. Откройте чат или повторите попытку.';watchReady=false}
   finally{watchPending='';watchLoading=false;if(data)render();}
