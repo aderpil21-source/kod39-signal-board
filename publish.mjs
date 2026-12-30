@@ -48,3 +48,5 @@ await writeFile('dist/flights/snapshot.json',JSON.stringify(snap));
 await writeFile('dist/flights/geo-data.json',JSON.stringify({license:'ODbL 1.0; Natural Earth & OurAirports public domain; timezone-boundary-builder © OpenStreetMap contributors',regions:snap.regions,airports:snap.ports}));
 console.log('DME_SEARCH_ROWS',snap.rows.filter(f=>f.iata==='DME'||f.portCode==='DME').map(f=>f.dir+':'+f.n).join(','));
 console.log('Public snapshot rows:',snap.rows.length,'Checked:',new Date(snap.checked).toISOString());
+
+await (await import('./reserve.mjs')).publishReserve(snap);
