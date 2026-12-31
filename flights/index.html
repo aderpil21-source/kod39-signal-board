@@ -50,7 +50,7 @@ a{color:#573374;text-underline-offset:3px}.note a{color:inherit}#top{font-size:1
  const fields=(o,keys,conv)=>Object.fromEntries(keys.map(k=>[k,conv(o?.[k])]).filter(([,v])=>v!==undefined&&v!==''));
  if(!input||!Array.isArray(input.rows)||!Number.isFinite(input.checked)||input.checked<=0||input.checked>DATE_MAX||input.checked>now+120_000||now-input.checked>MAX)throw Error('expired board');
  const rows=input.rows.slice(0,600).filter(f=>f&&/^[ad]\d{8}-[A-Z0-9]{3,8}$/.test(f.id)&&['a','d'].includes(f.dir)&&time(f.plan)!==undefined&&typeof f.n==='string'&&typeof f.label==='string'&&typeof f.city==='string').map(f=>{
-  const row={...fields(f,['id','dir','n','city','airport','country','company','gate','desk','iata','portCode','state','label'],text),...fields(f,['plan','expected','actual','arrivedAt'],time),international:f.international===true,aliases:(Array.isArray(f.aliases)?f.aliases:[]).slice(0,20).map(v=>text(v,18))};
+  const row={...fields(f,['id','dir','n','city','airport','country','company','aircraft','operator','gate','desk','iata','portCode','state','label'],text),...fields(f,['plan','expected','actual','arrivedAt'],time),international:f.international===true,aliases:(Array.isArray(f.aliases)?f.aliases:[]).slice(0,20).map(v=>text(v,18))};
   if(f.remote&&typeof f.remote.report==='string'&&time(f.remote.at)!==undefined)row.remote={...fields(f.remote,['place','report'],text),...fields(f.remote,['schedule','actual','at'],time)};
   if(f.leg)row.leg=fields(f.leg,['start','end','at'],time);
   if(f.track&&time(f.track.at)!==undefined)row.track=fields(f.track,['at','progress','km'],num);
@@ -300,11 +300,58 @@ function flightMatchesQuery(f,input){
   return x;
  }
  // A small perspective renderer. Coordinates use metres, X along the runway, Y up.
+ const types={A319:['Airbus A319',.9],A320:['Airbus A320',1],A321:['Airbus A321',1.09],A20N:['Airbus A320neo',1],A21N:['Airbus A321neo',1.09],B737:['Boeing 737-700',.91],B738:['Boeing 737-800',1.035],B739:['Boeing 737-900',1.09],B38M:['Boeing 737 MAX 8',1.035],SU95:['Superjet 100',.81],E190:['Embraer 190',.93],E195:['Embraer 195',1],E75L:['Embraer 175',.83],A332:['Airbus A330-200',1.04],A333:['Airbus A330-300',1.09],A359:['Airbus A350-900',1.09],B77W:['Boeing 777-300ER',1.1],B772:['Boeing 777-200',1.06],B752:['Boeing 757-200',1.09],B763:['Boeing 767-300',1.06]};
+ const liveries={
+  SU:[/аэрофлот|aeroflot/i,'АЭРОФЛОТ','#173878','#ff722c'],
+  N4:[/nordwind|северный ветер/i,'NORDWIND','#ce1938','#e5203c'],
+  FV:[/россия|rossiya/i,'РОССИЯ','#ce1636','#99172d'],
+  DP:[/победа|pobeda/i,'победа','#008fdd','#1cafed'],
+  U6:[/уральские|ural airlines/i,'URAL AIRLINES','#163674','#d51d3b'],
+  S7:[/s7|сибирь/i,'S7','#9cc620','#d41d42'],
+  B2:[/белавиа|belavia/i,'Belavia','#174f9d','#29a2e3'],
+  '5N':[/смартавиа|smartavia/i,'Smartavia','#302b72','#ff6522'],
+  UT:[/ютэйр|utair/i,'Utair','#17386e','#2982cf'],
+  D2:[/северсталь|severstal/i,'СЕВЕРСТАЛЬ','#15366d','#ff6635'],
+  A4:[/азимут|azimuth/i,'АЗИМУТ','#ee5c26','#1a8ecd'],
+  SM:[/air cairo/i,'Air Cairo','#582579','#ff9838'],
+  UJ:[/almasria/i,'AlMasria','#1756a0','#df2735']
+ };
+ function paintFor(f){
+  const company=String(f.company||'').trim();
+  const key=f.operator||Object.keys(liveries).find(k=>liveries[k][0].test(company))||(!company&&f.n?.slice(0,2));
+  return Object.hasOwn(liveries,key)?[key,...liveries[key].slice(1)]:['',company.slice(0,22),'#673892','#fe9b51'];
+ }
  const landings=new Map(),departures=new Map();
  function showLanding(){
   const canvas=$('touchdown');
   if(!canvas)return;
   const c=canvas.getContext('2d');if(!c){canvas.hidden=true;return}
+  const flight=data.rows.find(r=>r.id===open)||{};
+  const [carrier,title,main,accent]=paintFor(flight);
+  const type=Object.hasOwn(types,flight.aircraft)?flight.aircraft:'';
+  const length=types[type]?.[1]||1,wide=/^(A33|A35|B77|B76)/.test(type);
+  const span=wide?1.12:type==='SU95'||type.startsWith('E')?.85:1;
+  const engine=wide?1.2:/^(A2|B38)/.test(type)?1.14:type==='SU95'?.84:1;
+  const brand=document.querySelector('header img');
+  // Convert the embedded header artwork once per scene, keeping the original outlines.
+  let mark;
+  function bellyMark(){
+   if(mark||!brand?.naturalWidth)return mark;
+   try{
+    const sheet=document.createElement('canvas');
+    sheet.width=brand.naturalWidth;sheet.height=brand.naturalHeight;
+    const brush=sheet.getContext('2d');brush.drawImage(brand,0,0);
+    const pixels=brush.getImageData(0,0,sheet.width,sheet.height),p=pixels.data;
+    const ink=['SU','UT','5N'].includes(carrier)?[255,255,255]:[35,21,59];
+    for(let i=0;i<p.length;i+=4){
+     const fg=i/4%sheet.width<sheet.width*.5?(p[i]-40)/210:Math.min((p[i]-40)/53,(250-p[i])/150);
+     p[i+3]=255*Math.min(1,Math.max(0,fg));
+     p[i]=ink[0];p[i+1]=ink[1];p[i+2]=ink[2];
+    }
+    brush.putImageData(pixels,0,0);mark=sheet;
+   }catch{mark=brand}
+   return mark;
+  }
   const replay=$('replay'),takingOff=canvas.dataset.mode==='up',id=open+(takingOff?':up':':down');
   const {sin,cos,PI,max,min}=Math,tau=2*PI;
   const clamp=x=>max(0,min(1,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
@@ -339,6 +386,7 @@ function flightMatchesQuery(f,input){
     return [360+scale*(ca*x-sa*z),99+scale*(dist*.174-y)];
    }
    function body(x,y,z){
+    x*=length;z*=span;
     return project(shift-2+(x+2)*cos(pitch)-y*sin(pitch),h+y*cos(pitch)+(x+2)*sin(pitch),z);
    }
    const surface=(pts,col)=>poly(pts.map(p=>project(...p)),col);
@@ -376,7 +424,7 @@ function flightMatchesQuery(f,input){
    // Contact shadow tightens as the main tyres meet the ground.
    for(let k=3;k>=0;k--){
     const pts=[];
-    for(let i=0;i<32;i++)pts.push([shift+cos(i*tau/32)*(17+k*.4),.01,sin(i*tau/32)*(1.8+lift*.5+k*.55)]);
+    for(let i=0;i<32;i++)pts.push([shift+cos(i*tau/32)*(17*length+k*.4),.01,sin(i*tau/32)*(1.8+lift*.5+k*.55)]);
     surface(pts,'rgba(9,6,27,'+(.22/(1+lift))+')');
    }
    function tube(profile,z,colors){
@@ -387,23 +435,58 @@ function flightMatchesQuery(f,input){
     }
    }
    const white=['#ffdab8','#ffe8cb','#fff9ec','#fffdf7','#fffbfc','#fdf8ff','#f4eaff','#e9dcf9','#cfbfe4','#b9a2d4','#9783b6','#8069a5','#655288','#59467b'];
+   if(carrier==='SU')white.splice(2,7,'#f3f6ff','#e1e9fa','#d9e3f2','#c6d4e7','#c1ccdc','#a6b8d5','#93a4c5');
+   if(carrier==='S7')white.splice(1,9,'#efffac','#e7fa8f','#dcf575','#c7ed43','#b8e528','#a8d722','#a1cd1a','#9cc620','#8daf11');
+   const nacelle=white.slice();
+   if(carrier)for(let j=0;j<14;j++){
+    const shade=j<4?.45-j*.11:Math.max(0,j-6)*.085;
+    nacelle[j]=main;
+    if(j<4||j>6){const v=parseInt(main.slice(1),16),a=shade;
+     nacelle[j]='rgb('+[16,8,0].map(k=>Math.round((v>>k&255)*(1-a)+(j<4?255:0)*a)).join(',')+')'}
+   }
    function wing(s){
     panel([[3,-.55,s],[-5,.62,s*16],[-6.3,.62,s*16],[-3.4,-.92,s]],s>0?'#dcd2ee':'#aea1cf');
     panel([[-3.4,-.92,s],[-6.3,.62,s*16],[-5.7,.64,s*16],[-2.2,-.55,s]],'#9787bc');
-    panel([[-5,.62,s*16],[-6,2,s*16.5],[-6.5,2,s*16.5],[-6.3,.62,s*16]],'#fe9b51');
+    const tip=type.startsWith('B73')?2.45:type==='SU95'||type==='A320'?1.1:2;
+    panel([[-5,.62,s*16],[-6,tip,s*16.5],[-6.5,tip,s*16.5],[-6.3,.62,s*16]],accent);
     bulb(...body(-5,.65,s*16),1.9,s>0?'#7effbd':'#ff7770');
     panel([[1,-.28,s*5.7],[3,-.69,s*5.7],[.3,-1,s*5.7]],'#8f7cab');
-    tube([[-.7,-.91,.36],[.12,-.91,.58],[.8,-.91,.81],[3.3,-.91,.83],[3.58,-.91,.72]],s*5.7,white);
+    tube([[-.7,-.91,.36],[.12,-.91,.58],[.8,-.91,.81],[3.3,-.91,.83],[3.58,-.91,.72]].map(([x,y,r])=>[x,y,r*engine]),s*5.7,nacelle);
     for(const [r,color] of [[.72,'#e7dafa'],[.61,'#211731'],[.45,'#493859'],[.19,'#b3a5cc']]){
-     const pts=[];for(let i=0;i<30;i++)pts.push([3.59,-.91+r*cos(i*tau/30),s*5.7+r*sin(i*tau/30)]);
+     const pts=[];for(let i=0;i<30;i++)pts.push([3.59,-.91+engine*r*cos(i*tau/30),s*5.7+engine*r*sin(i*tau/30)]);
      panel(pts,color);
     }
    }
    const tail=s=>panel([[-12,.8,s*.72],[-16,1.12,s*6],[-17,1.11,s*6],[-15,.61,s*.7]],'#cbc0e4');
    tail(-1);wing(-1);
-   panel([[-10,1],[-15.1,6.45],[-16.65,6.45],[-15.85,.55]].map(([x,y])=>[x,y,0]),'#673892');
-   panel([[-14.5,5.8,0],[-15.1,6.45,0],[-16.65,6.45,0],[-16.55,5.8,0]],'#ffac60');
-   panel([[-15.8,2.4,.02],[-14.25,4.35,.02],[-14.4,3.35,.02],[-12.6,3,.02],[-14.6,2.85,.02]],'#96edbf');
+   function decal(left,top,width,height,z,draw){
+    const [u,v]=body(left,top,z),[r,s]=body(left+width,top,z),[a,b]=body(left,top-height,z);
+    c.save();c.transform((r-u)/100,(s-v)/100,(a-u)/25,(b-v)/25,u,v);draw();c.restore();
+   }
+   function word(text,color){
+    c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';
+    c.font='italic 900 24px Arial, sans-serif';c.fillText(text,50,13,98);
+   }
+   panel([[-10,1,0],[-15.1,6.45,0],[-16.65,6.45,0],[-15.85,.55,0]],main);
+   if(carrier==='SU'){
+    panel([[-16.6,6,.02],[-15.1,6.45,.02],[-13.8,5.05,.02],[-16.25,3.8,.02]],'#fff');
+    panel([[-16.45,4.9,.03],[-14.3,5.57,.03],[-13.1,4.3,.03],[-16.1,2.4,.03]],'#2868bb');
+    panel([[-16.27,3.67,.04],[-13.45,4.69,.04],[-12.75,3.92,.04],[-15.99,1.53,.04]],'#e72d39');
+   }else if(carrier==='N4'){
+    for(let i=0;i<3;i++)panel([[-16.12,2+i*.74,.02],[-14.2,3.1+i*.7,.02],[-13.1-i*.52,3.3+i*.69,.02],[-14.45,2.6+i*.7,.02]],'#fff');
+   }else if(carrier==='FV'){
+    for(let i=0;i<5;i++)for(let j=0;j<5-i;j++){
+     const x=-15.8+j*.8-i*.07,y=1.6+i*.91;
+     panel([[x,y,.02],[x+.75,y,.02],[x,y+.8,.02]],(i+j)%2?'#f75666':'#93122a');
+    }
+   }else if(carrier==='DP'){
+    for(let i=0;i<3;i++)dot(...body(-15.53+i,2.7,.05),4+i,'#fff');
+   }else if(carrier==='B2'){
+    for(let i=0;i<7;i++)panel([[-14.6,3,.04],[-14.6+1.23*cos(i*tau/7),3+1.6*sin(i*tau/7),.04],[-14.6+1.05*cos((i+.6)*tau/7),3+1.3*sin((i+.6)*tau/7),.04]],i%2?'#fff':'#94daff');
+   }else{
+    panel([[-16.48,5.3,0],[-15.1,6.45,0],[-16.65,6.45,0]],accent);
+    if(carrier)decal(-15.98,3.95,2.64,1.68,.04,()=>word(carrier,'#fff'));
+   }
    for(const [x,z,r] of [[-2,-2,.49],[-2,2,.49],[12,0,.37]]){
     const [u,v]=body(x,-.95,z),[a,b]=body(x,lift-h+r,z);
     c.strokeStyle='#c1b6d2';c.lineWidth=3.4;c.beginPath();c.moveTo(u,v);c.lineTo(a,b);c.stroke();
@@ -412,9 +495,13 @@ function flightMatchesQuery(f,input){
    }
    tube([[-17,.54,.08],[-15,.53,.52],[-11,.15,1.18],[-8,0,1.55],[11,0,1.55],[13.2,-.04,1.46],[14.5,-.17,1.23],[15.4,-.34,.9],[16.4,-.47,.58],[16.95,-.5,.22],[17,-.5,.04]],0,white);
    tail(1);
-   panel([[-13,.2,1],[-8,-.36,1.53],[10,-.36,1.53],[13,-.32,1.42],[11,-.62,1.44],[-8,-.62,1.44]],'#704398');
-   for(let i=-13;i<17;i++)if(i!==-2&&i!==1){
-    const [x,y]=body(i*.61,.37,1.53);c.fillStyle='#392d56';c.beginPath();c.ellipse(x,y,1.65,2.62,0,0,tau);c.fill();
+   const bottom=['SU','UT','5N'].includes(carrier)?main:carrier==='S7'?'#799f18':'#b8b8d1';
+   panel([[-11,-.04,1.16],[-8,-.52,1.49],[11,-.52,1.49],[15.4,-.79,.82],[11,-1.47,.5],[-8,-1.47,.5]],bottom);
+   panel([[-12,.28,1],[-8,-.39,1.53],[11,-.39,1.53],[14.5,-.58,1.1],[11,-.54,1.46],[-8,-.54,1.46]],accent);
+   if(title)decal(2.45,1.37,8.35,.86,1.12,()=>word(title,carrier==='S7'?'#fff':main));
+   if(bellyMark())decal(4.65,-.46,4.45,1.03,1.1,()=>c.drawImage(mark,0,0,100,25));
+   for(let i=Math.ceil(-13*length);i<17*length;i++)if(i!==-2&&i!==1){
+    const [x,y]=body(i*.61/length,.28,1.53);c.fillStyle='#392d56';c.beginPath();c.ellipse(x,y,1.65,2.62,0,0,tau);c.fill();
    }
    for(let x of [-9,11.4])panel([[x-.35,.94,1.24],[x+.34,.94,1.24],[x+.34,-.6,1.46],[x-.35,-.6,1.46]],'#c5b7d5');
    panel([[13.2,.7,1.22],[14.45,.65,.89],[15.51,.18,.3],[15.31,.04,.86],[13.2,.24,1.45]],'#302648');
@@ -541,7 +628,7 @@ function flightMatchesQuery(f,input){
   return '<div class="detail">'+scene(f)+watchCard(f)+guide(f)+'<div class="grid">'+
    line(movement+' по плану',dm(f.plan)+' · '+hm(f.plan))+line('Статус',f.label)+line('Фактический вылет',f.actual?hm(f.actual)+' КЛД':'')+line('Прибытие',f.arrivedAt?hm(f.arrivedAt)+' КЛД':'')+
    (f.expected?line('Расчётное время',dm(f.expected)+' · '+hm(f.expected)):'')+
-   line('Стойки в Храброво',f.desk)+line('Выход в Храброво',f.gate)+line('Авиакомпания',f.company)+line('Аэропорт '+(f.dir==='a'?'вылета':'прилёта'),f.airport||f.city)+
+   line('Стойки в Храброво',f.desk)+line('Выход в Храброво',f.gate)+line('Авиакомпания',f.company)+line('Тип самолёта',Object.hasOwn(types,f.aircraft)?types[f.aircraft][0]:'')+line('Аэропорт '+(f.dir==='a'?'вылета':'прилёта'),f.airport||f.city)+
    line('Другие номера рейса',f.aliases.map(num).join(', '))+'</div>'+
    (f.remote&&!f.track&&f.remote.report.toLowerCase()!=='по расписанию'?'<div class="remote"><b>'+esc(f.remote.place)+'</b><br>'+esc(f.remote.report)+'<small>'+hm(f.remote.at)+' КЛД</small></div>':'');
  }
