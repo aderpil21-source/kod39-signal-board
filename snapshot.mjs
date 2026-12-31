@@ -46,6 +46,7 @@ export function reserveBoard(raw,stamp=Date.now()){
  return {next:scheduleOnlyBoard(raw,stamp),mode:'schedule'};
 }
 export async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal,onReserve) {
+ const started=Date.now(),current=()=>stamp+Math.max(0,Date.now()-started);
  const read=async(url,ms)=>{
   const c=new AbortController();let timer,abort;
   const deadline=new Promise((_,reject)=>{
@@ -57,13 +58,13 @@ export async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal,
   finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
  };
  let liveDone=false;
- const reserve=read(snapshot,5000).then(raw=>reserveBoard(raw,stamp)).catch(()=>null);
+ const reserve=read(snapshot,5000).then(raw=>reserveBoard(raw,current())).catch(()=>null);
  reserve.then(result=>{if(result&&!liveDone&&onReserve)try{onReserve(result)}catch{}});
  const direct=live?await read(live,8500).then(raw=>{
-  const next=sanitizeBoard(raw,stamp);return stamp-next.checked<90000?{next,mode:'live'}:null;
+  const at=current(),next=sanitizeBoard(raw,at),age=at-next.checked;return age>=-1000&&age<90000?{next,mode:'live'}:null;
  }).catch(()=>null):null;
  liveDone=true;
  if(direct)return direct;
- const fallback=await reserve;if(fallback)return fallback;
+ const fallback=await reserve;if(fallback){try{return reserveBoard(fallback.next,current())}catch{}}
  throw Error('board unavailable');
 }

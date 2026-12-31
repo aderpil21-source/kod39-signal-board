@@ -86,6 +86,7 @@ function reserveBoard(raw,stamp=Date.now()){
  return {next:scheduleOnlyBoard(raw,stamp),mode:'schedule'};
 }
 async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal,onReserve) {
+ const started=Date.now(),current=()=>stamp+Math.max(0,Date.now()-started);
  const read=async(url,ms)=>{
   const c=new AbortController();let timer,abort;
   const deadline=new Promise((_,reject)=>{
@@ -97,14 +98,14 @@ async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal,onReser
   finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
  };
  let liveDone=false;
- const reserve=read(snapshot,5000).then(raw=>reserveBoard(raw,stamp)).catch(()=>null);
+ const reserve=read(snapshot,5000).then(raw=>reserveBoard(raw,current())).catch(()=>null);
  reserve.then(result=>{if(result&&!liveDone&&onReserve)try{onReserve(result)}catch{}});
  const direct=live?await read(live,8500).then(raw=>{
-  const next=sanitizeBoard(raw,stamp);return stamp-next.checked<90000?{next,mode:'live'}:null;
+  const at=current(),next=sanitizeBoard(raw,at),age=at-next.checked;return age>=-1000&&age<90000?{next,mode:'live'}:null;
  }).catch(()=>null):null;
  liveDone=true;
  if(direct)return direct;
- const fallback=await reserve;if(fallback)return fallback;
+ const fallback=await reserve;if(fallback){try{return reserveBoard(fallback.next,current())}catch{}}
  throw Error('board unavailable');
 }
 
@@ -215,8 +216,9 @@ function flightMatchesQuery(f,input){
  // Telegram supplies signed initData; VK private-chat links carry a short-lived
  // signed session in the fragment (not a query, referrer, or storage key).
  const fragment=new URLSearchParams(location.hash.slice(1));
+ const reserveOnly=new URLSearchParams(location.search).get('reserve')==='1';
  const signed=fragment.get('watch')||'';
- const auth=location.origin==='https://signal.kod39media.ru'&&/^\d{1,10}\.\d{13}\.[a-f0-9]{32}\.[a-f0-9]{64}$/.test(signed)?signed:'';
+ const auth=!reserveOnly&&location.origin==='https://signal.kod39media.ru'&&/^\d{1,10}\.\d{13}\.[a-f0-9]{32}\.[a-f0-9]{64}$/.test(signed)?signed:'';
  if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{};
  // Keep the VK session capability in memory, not in a copied address or referrer.
  
@@ -228,7 +230,7 @@ function flightMatchesQuery(f,input){
   const fallback=channel==='vk'?'https://vk.me/kod39media':'https://t.me/kod39_signal_bot?start=flights';
   const enabled=activeWatch(f),busy=watchPending===f.id;
   const bell='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 6-3 9h18c0-3-3-3-3-9M10 21h4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  return '<section class="watch">'+(watchAuth&&watchReady?'<button data-watch="'+esc(f.id)+'" aria-pressed="'+enabled+'" '+(!watchReady||busy?'disabled':'')+'>'+bell+'<span>'+(!watchReady?(watchError?'Подписка недоступна':'Проверяем подписку…'):busy?'Сохраняем…':enabled?'Оповещение включено':'Оповестить о приземлении')+'</span><span class="switch" aria-hidden="true"></span></button>':'<a class="watch-link" href="'+fallback+'" rel="noreferrer">'+bell+' Оповестить о приземлении в «Сигнале»</a>')+
+  return '<section class="watch">'+(watchAuth&&watchReady&&(mode!=='schedule'||enabled)?'<button data-watch="'+esc(f.id)+'" aria-pressed="'+enabled+'" '+(!watchReady||busy?'disabled':'')+'>'+bell+'<span>'+(!watchReady?(watchError?'Подписка недоступна':'Проверяем подписку…'):busy?'Сохраняем…':enabled?'Оповещение включено':'Оповестить о приземлении')+'</span><span class="switch" aria-hidden="true"></span></button>':'<a class="watch-link" href="'+fallback+'" rel="noreferrer">'+bell+' Оповестить о приземлении в «Сигнале»</a>')+
    '<small aria-live="polite">'+(watchError?esc(watchError)+' <a href="'+fallback+'" rel="noreferrer">Открыть чат</a>':enabled?'Сообщение придёт в чат «Сигнала», даже если табло закрыто. Нажмите, чтобы выключить.':'Откройте чат, выберите «Храброво» → нужный рейс и подтвердите оповещение. Оно не включается автоматически.')+'</small></section>';
  }
  async function watchCall(action,flight){
@@ -240,9 +242,11 @@ function flightMatchesQuery(f,input){
   try{
    const res=await fetch('https://kod39-signal-vk.aderpil21.workers.dev/flights/watch',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',body:JSON.stringify({auth,action,flight}),signal:watchController.signal});
    const answer=await res.json();
-   if(Array.isArray(answer.watches))watches=new Set(answer.watches);
-   watchReady=res.ok;
-   if(!res.ok)watchError=answer.error||'Не удалось проверить подписку. Попробуйте позже.';
+   const valid=Array.isArray(answer?.watches)&&answer.watches.length<=4&&answer.watches.every(k=>typeof k==='string'&&/^[ad]\d{8}-[A-Z0-9]{3,8}$/.test(k));
+   if(valid)watches=new Set(answer.watches);
+   watchReady=valid&&(res.ok||res.status===409);
+   if(res.ok&&!valid)watchError='Не удалось подтвердить состояние подписки. Обновите табло или откройте чат.';
+   if(!res.ok)watchError=answer?.error||'Не удалось проверить подписку. Попробуйте позже.';
   }catch{watchError='Не удалось проверить подписку. Откройте чат или повторите попытку.';watchReady=false}
   finally{clearTimeout(watchTimer);watchPending='';watchLoading=false;if(data)render();}
  }
@@ -427,7 +431,7 @@ function flightMatchesQuery(f,input){
   const movie='<div class="scene arrival"><div class="line">'+(f.dir==='a'?other+local:local+other)+'</div><canvas id="touchdown" data-mode="'+(up?'up':'down')+'" width="720" height="360" aria-hidden="true"></canvas>'+
    (wish?'<div id="wish">'+wish+'</div>':'')+'<div class="line"><p>'+esc(num(f.n))+' · '+esc(f.label)+'</p><button id="replay" aria-label="Повторить '+(up?'взлёт':'посадку')+'">↻ Повтор</button></div></div>';
   if(landed)return movie;
-  const live=f.track&&now()-f.track.at<90000?f.track:null;
+  const live=f.state==='air'&&Number.isFinite(f.track?.at)&&now()-f.track.at>=0&&now()-f.track.at<90000?f.track:null;
   const path='M23 70 Q150 -35 277 70';
   const estimate=timed(f);
   const p=estimate?.progress??(Number.isFinite(live?.progress)?Math.min(1,Math.max(0,live.progress)):(landed?1:0));
@@ -511,9 +515,9 @@ function flightMatchesQuery(f,input){
    const active=group.filter(f=>f.id===open||(!['landed','cancel'].includes(f.state)&&(f.expected||f.plan)>=now()-1800000)||['air','pending','delay','boarding','checkin'].includes(f.state));
    if(active.length)rows=active;
   }
-  $('title').textContent=q?'Результаты поиска':foreign?'Сегодня и завтра':rows===group?'Все рейсы':'Ближайшие рейсы';
+  $('title').textContent=q?'Результаты поиска':foreign?'Международные рейсы':rows===group?'Все рейсы':'Ближайшие рейсы';
   $('toggle').hidden=foreign||!!q||!group.length;
-  $('toggle').textContent=all?'Ближайшие':'Все за день';
+  $('toggle').textContent=all?'Ближайшие':'Все рейсы';
   const panels=[...($(open)?.querySelectorAll('details[open]')||[])].map(el=>el.dataset.panel);
   $('rows').innerHTML=rows.map(row).join('')||'<div class="empty">'+(q?'По вашему запросу здесь рейсов нет.':'Для этого направления сейчас нет данных.')+
    (list.length?'<br><button id="swap">Смотреть '+(dir==='a'?'вылеты':'прилёты')+' →</button>':' Попробуйте указать другой номер или город.')+'</div>';
@@ -556,7 +560,11 @@ function flightMatchesQuery(f,input){
   $('notice').hidden=false;render();
  }
  function applySelected(selected){
-   const next=selected.next,previousMode=mode;if(selected.mode!=='live'&&data&&!boardExpired(data,mode,now())&&(mode==='live'||next.checked<data.checked))return;mode=selected.mode;delta=0;
+   if(reserveOnly&&selected.mode==='live')return;
+   if(boardExpired(selected.next,selected.mode,now()))try{selected={next:scheduleOnlyBoard(selected.next,now()),mode:'schedule'}}catch{return;}
+   const next=selected.next,previousMode=mode;
+   if(data&&!boardExpired(data,mode,now())&&(next.checked<data.checked||(mode==='live'&&selected.mode!=='live'))){if(mode==='live'&&selected.mode!=='live'){$('stamp').textContent='Последняя проверка '+hm(data.checked)+' КЛД · Нет связи';$('stamp').className='bad';}return;}
+   mode=selected.mode;delta=0;
    const changed=data?.checked!==next.checked||previousMode!==mode;
    const previous=data?.rows.find(f=>f.id===open);
    if(previous?.dir==='d'&&['plan','delay','boarding','checkin','closed'].includes(previous.state)&&next.rows.some(f=>f.id===open&&f.state==='air')&&!departures.has(open))departures.set(open,now());
@@ -566,7 +574,7 @@ function flightMatchesQuery(f,input){
 
  }
  function keepOrOffline(){
-  if(data&&!boardExpired(data,mode,now()))return;
+  if(data&&!boardExpired(data,mode,now())){if(mode==='live'){$('stamp').textContent='Последняя проверка '+hm(data.checked)+' КЛД · Нет связи';$('stamp').className='bad';}return;}
   if(data)try{applySelected({next:scheduleOnlyBoard(data,now()),mode:'schedule'});return}catch{}
   offline();
  }
@@ -576,7 +584,7 @@ function flightMatchesQuery(f,input){
   const c=new AbortController(),timer=setTimeout(()=>c.abort(),14500);
   $('reload').disabled=true;$('reload').textContent='Проверяем…';
   try{
-   const selected=await chooseBoard(fetch,"https://kod39-signal-vk.aderpil21.workers.dev/flights/data",'snapshot.json?t='+Math.floor(Date.now()/30000),Date.now(),c.signal,early=>{if(!data||mode!=='live'||boardExpired(data,mode,now()))applySelected(early)});
+   const selected=await chooseBoard(fetch,reserveOnly?null:"https://kod39-signal-vk.aderpil21.workers.dev/flights/data",'snapshot.json?t='+Math.floor(Date.now()/30000),Date.now(),c.signal,early=>{if(!data||mode!=='live'||boardExpired(data,mode,now()))applySelected(early)});
    applySelected(selected);
   }catch{keepOrOffline();retry++}
   finally{
