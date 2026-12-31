@@ -354,6 +354,65 @@ function flightMatchesQuery(f,input){
   const key=f.operator||Object.keys(liveries).find(k=>liveries[k][0].test(company))||(!company&&f.n?.slice(0,2));
   return Object.hasOwn(liveries,key)?[key,...liveries[key].slice(1)]:['',company.slice(0,22),'#673892','#fe9b51'];
  }
+ // One reusable WebGL2 particle layer per open tab. CPU canvas remains independent.
+ let particleLayer;
+ function makeParticleLayer(){
+  const layer=document.createElement('canvas');layer.width=720;layer.height=360;
+  const gl=layer.getContext('webgl2',{alpha:true,antialias:false,depth:false,powerPreference:'low-power'});
+  if(!gl)return null;
+  const program=gl.createProgram();
+  function shader(type,src){
+   const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);
+   if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error('particle shader');
+   gl.attachShader(program,sh);gl.deleteShader(sh);
+  }
+  shader(gl.VERTEX_SHADER,`#version 300 es
+   precision highp float;
+   uniform vec3 scene;
+   out vec2 uv;
+   out float depthFactor;
+   float randomAt(float i){return fract(sin(i*12.9898+7.13)*43758.5453);}
+   void main(){
+    float i=float(gl_InstanceID)+1.0, t=scene.x;
+    float d=randomAt(i*2.3),p=randomAt(i*3.1)*6.283;
+    bool flake=scene.y>0.5;
+    float speed=(flake?31.:238.)*(.6+d);
+    float x=mod(randomAt(i)*810.-t*(flake?14.:38.)*(1.+d)+sin(t*2.+p)*(flake?11.:1.),810.)-30.;
+    float y=mod(randomAt(i*1.7)*380.+t*speed,380.)-10.;
+    uv=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1))*2.-1.;
+    vec2 delta=flake?uv*(1.1+2.35*d):vec2(uv.x*1.2-uv.y*(.65+d),uv.y*(3.+5.*d));
+    gl_Position=vec4((vec2(x,y)+delta)/vec2(360.,-180.)+vec2(-1.,1.),0.,1.);
+    depthFactor=d;
+   }`);
+  shader(gl.FRAGMENT_SHADER,`#version 300 es
+   precision highp float;
+   uniform vec3 scene;
+   in vec2 uv;
+   in float depthFactor;
+   out vec4 color;
+   void main(){
+    float a=scene.y>.5?1.-smoothstep(.15,.98,length(uv)):(1.-smoothstep(.0,.78,abs(uv.x)))*(1.-uv.y*uv.y);
+    a*=.18+.65*depthFactor;
+    color=vec4(mix(vec3(.78,.89,1.),vec3(1.),scene.y)*a*scene.z,a);
+   }`);
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
+  gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  const scene=gl.getUniformLocation(program,'scene');
+  return (ctx,time,count,snow,dark)=>{
+   if(gl.isContextLost())return false;
+   gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform3f(scene,time,snow?1:0,dark?.88:1);
+   gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,count);
+   ctx.drawImage(layer,0,0);return true;
+  };
+ }
+ function particles(ctx,t,count,snow,dark){
+  if(!count)return true;
+  try{
+   if(particleLayer===undefined)particleLayer=makeParticleLayer();
+   return particleLayer&&particleLayer(ctx,t,count,snow,dark);
+  }catch{particleLayer=null;return false}
+ }
  const landings=new Map(),departures=new Map();
  function showLanding(){
   const canvas=$('touchdown');
@@ -442,6 +501,49 @@ function flightMatchesQuery(f,input){
   }
   const shade=c.createRadialGradient(360,173,85,360,173,410);
   shade.addColorStop(0,'#00000000');shade.addColorStop(1,night?'#04072088':'#17153456');
+  // Integrate in-scattering through slices of the lamp cone, then reuse its
+  // transmittance field as the camera moves. Density comes from the METAR.
+  const scatter=buffer(160,64),wideGlow=buffer(36,18),softGlow=buffer(72,36);
+  if(wet||dark){
+   const beam=scatter.createImageData(160,64),density=fog?2.45:snow?1.55:rain?1.18:.57;
+   for(let x=0;x<160;x++)for(let y=0;y<64;y++){
+    const u=(x+.5)/160,v=(y-32)/32,r=.044+u*.91;
+    if(Math.abs(v)>r)continue;
+    let light=0;
+    for(let k=0;k<14;k++){
+     const z=((k+.5)/7-1)*r,d2=(z*z+v*v)/(r*r);
+     if(d2>=1)continue;
+     const transmission=Math.exp(-density*(u+.3*(z+r)));
+     light+=transmission*(1-d2)**2*density*r/7;
+    }
+    const a=clamp(1.9*light*(1-ease((u-.56)/.44))/(.17+u*u));
+    beam.data.set([255,237,196,215*a],4*(160*y+x));
+   }
+   scatter.putImageData(beam,0,0);
+  }
+  // Procedural lacquer and brushed metal roughness maps in surface coordinates.
+  const surfaces=[.32,.24].map((rough,i)=>instances(28,j=>({
+   theta:PI*(j+.5)/28+.009*sin(j*6.18),
+   rough:rough+.022*sin(j*2.45),metal:i?.56:.06
+  })));
+  function finishMaterial(base,enginePart,yaw,pitch){
+   const az=.68+.28*sin(yaw*2.3),el=max(.18,altitude*PI/180);
+   const lightY=sin(el)+.34,lightZ=cos(el)*az;
+   const hy=lightY+.16-pitch,hz=lightZ+cos(yaw),norm=Math.hypot(hy,hz);
+   return surfaces[enginePart?1:0].map(({theta,rough,metal},j)=>{
+    const ny=cos(theta),nz=sin(theta),nh=clamp((ny*hy+nz*hz)/norm);
+    const nv=max(.06,ny*.16+nz*cos(yaw)),nl=max(.02,ny*lightY+nz*lightZ);
+    const a=rough**4,k=(rough+1)**2/8,D=a/(PI*(1+(a-1)*nh*nh)**2);
+    const G=nv*nl/((nv*(1-k)+k)*(nl*(1-k)+k)),F=.04+.28*metal+.96*(1-nh)**5;
+    const spec=min(.72,D*G*F/(4*nv))*(night?.37:over?.48:.93);
+    const color=base[j>>1],n=parseInt(color.slice(1),16);
+    const rgb=color.startsWith('#')?[n>>16,n>>8&255,n&255]:color.match(/\d+/g).map(Number);
+    return 'rgb('+rgb.map((v,i)=>{
+     const lit=(v/255)**2*(.68+.26*nl+(night?-.13:.04))+spec*(dusk?[1,.77,.53]:[.86,.94,1])[i];
+     return Math.round(255*Math.sqrt(clamp(lit)));
+    }).join(',')+')';
+   });
+  }
   function frame(t){
    const roll=ease((t-1.95)/1.4),orbit=ease(t/5.6);
    const yaw=.17+.52*orbit,ca=cos(yaw),sa=sin(yaw);
@@ -523,12 +625,14 @@ function flightMatchesQuery(f,input){
     for(let i=0;i<32;i++)pts.push([shift+cos(i*tau/32)*(17*length+k*.4),.01,sin(i*tau/32)*(1.8+lift*.5+k*.55)]);
     surface(pts,'rgba(9,6,27,'+(.22/(1+lift))+')');
    }
+   let lacquer,metalPaint;
    function drawAircraft(){
    function tube(profile,z,colors){
-    for(let j=0;j<14;j++){
-     const a=PI*j/14,b=PI*(j+1)/14;
+    const coat=z===0?(lacquer??=finishMaterial(colors,false,yaw,pitch)):(metalPaint??=finishMaterial(colors,true,yaw,pitch));
+    for(let j=0;j<28;j++){
+     const a=PI*j/28,b=PI*(j+1)/28;
      const line=k=>profile.map(([x,y,r])=>body(x,y+r*cos(k),z+r*sin(k)));
-     poly([...line(a),...line(b).reverse()],colors[j],true);
+     poly([...line(a),...line(b).reverse()],coat[j],true);
     }
    }
    const white=['#ffdab8','#ffe8cb','#fff9ec','#fffdf7','#fffbfc','#fdf8ff','#f4eaff','#e9dcf9','#cfbfe4','#b9a2d4','#9783b6','#8069a5','#655288','#59467b'];
@@ -613,9 +717,13 @@ function flightMatchesQuery(f,input){
     // Reflect the vertices in the runway plane before perspective division.
     const dest=c;c=mirror;c.save();c.clearRect(0,0,360,180);c.scale(.5,.5);
     reflected=true;drawAircraft();reflected=false;c.restore();c=dest;
-    c.save();c.globalAlpha=rain?.26:fog?.06:.045;
+    c.save();c.beginPath();
+    for(const [x,z] of [[-190,-19],[85,-19],[85,19],[-190,19]])c.lineTo(...project(x,0,z));
+    c.closePath();c.clip();
     for(let y=81;y<180;y+=2){
-     const offset=sin(y*14.23+t*5)*1.45;
+     const fresnel=clamp(1-(y-81)/102);
+     c.globalAlpha=(rain?.39:fog?.09:.062)*(.28+.88*fresnel);
+     const offset=sin(y*14.23+t*5)*(2.6-1.6*fresnel)+.7*sin(y*3.1-travel*.22);
      c.drawImage(mirror.canvas,0,y,360,2,offset,y*2,720,4);
     }
     c.restore();
@@ -625,9 +733,8 @@ function flightMatchesQuery(f,input){
    if(wet||dark){
     const [lx,ly]=body(12,-.9,0);
     c.save();c.globalCompositeOperation='screen';
-    const cone=c.createLinearGradient(lx,ly,lx+180,ly);
-    cone.addColorStop(0,'#ffeec7aa');cone.addColorStop(.42,fog?'#f0eef54a':'#ffeec71a');cone.addColorStop(1,'#ffeec700');
-    poly([[lx,ly-2],[lx+200,ly-7],[lx+200,ly+57],[lx,ly+2]],cone);
+    c.save();c.translate(lx,ly);c.rotate(.105-pitch);
+    c.drawImage(scatter.canvas,0,-34,208,68);c.restore();
     halo(lx,ly,18,'#fff2c2',.85);c.restore();
    }
    if(fog||snow||rain){
@@ -635,7 +742,7 @@ function flightMatchesQuery(f,input){
     c.save();c.globalAlpha=fog?.51:snow?.23:.12;c.fillRect(0,85,720,250);c.restore();
    }
    c.save();
-   for(const [x,y,d,p] of drops){
+   if(!particles(c,t,drops.length,snow,dark))for(const [x,y,d,p] of drops){
     const u=((x+810-t*(snow?14:38)*(1+d)+sin(t*2+p)*(snow?11:1))%810)-30;
     const v=(y+t*(snow?31:238)*(.6+d))%380-10;
     c.globalAlpha=.16+.62*d;
@@ -651,9 +758,18 @@ function flightMatchesQuery(f,input){
    const img=glowMap.getImageData(0,0,144,72),q=img.data;
    for(let j=0;j<q.length;j+=4)q[j+3]=255*clamp((q[j]*.25+q[j+1]*.65+q[j+2]*.1-172)/80);
    glowMap.putImageData(img,0,0);
-   c.save();c.globalCompositeOperation='screen';c.globalAlpha=dark?.095:.043;
-   for(const [x,y] of [[0,0],[4,2],[-4,-2],[2,-4],[-2,4]])c.drawImage(glowMap.canvas,x,y,720,360);
-   c.restore();c.fillStyle=shade;c.fillRect(0,0,720,360);
+   softGlow.clearRect(0,0,72,36);softGlow.drawImage(glowMap.canvas,0,0,72,36);
+   wideGlow.clearRect(0,0,36,18);wideGlow.drawImage(softGlow.canvas,0,0,36,18);
+   c.save();c.globalCompositeOperation='screen';
+   for(const [level,intensity] of [[glowMap,.19],[softGlow,.16],[wideGlow,.13]]){
+    c.globalAlpha=intensity*(dark?1:.54);c.drawImage(level.canvas,0,0,720,360);
+   }
+   c.restore();
+   // Split tone the shadows and highlights before adding the ungraded badge.
+   c.save();c.globalCompositeOperation='soft-light';c.globalAlpha=night?.34:.27;
+   c.fillStyle=grad(5,350,dusk?'#ffb368':night?'#738adc':'#b8d7ff',over?'#aabacc':'#ffce98','#34457f');
+   c.fillRect(0,0,720,360);c.restore();
+   c.fillStyle=shade;c.fillRect(0,0,720,360);
    if(t>2.12){
     const glow=ease((t-2.12)/.65);
     c.save();if(takingOff)c.translate(-545,0);c.globalAlpha=glow;
