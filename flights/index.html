@@ -40,7 +40,7 @@ a{color:#573374;text-underline-offset:3px}.note a{color:inherit}#top{font-size:1
 <div id="notice" hidden role="alert"></div><div class="pick" id="pick" hidden><b id="title"></b><button id="toggle"></button></div>
 <div id="board-reserve" hidden></div><div id="rows"><noscript>Для обновления табло включите JavaScript или откройте сайт Храброво</noscript></div>
 <div class="foot"><a href="https://kgdavia.ru/passengers/information/timetable/" rel="noreferrer">Сайт аэропорта ↗</a><button id="top">Наверх ↑</button></div>
-<p class="note">Проверяем онлайн-табло каждые 30 секунд, пока оно открыто. При недоступной прямой связи показываем резервный снимок с временем последней проверки; обновление снимка может задерживаться. Если копия старше 12 минут, показываем только расписание текущего дня: без фактических статусов, задержек и погоды. Устаревшие данные следующего дня не показываем. Аэропорты могут передавать сведения с задержкой. Пометка «Только расписание» означает, что фактический статус пока неизвестен. Местное время и фактическая погода приведены для каждого аэропорта, если доступны. Положение самолёта на схеме рассчитывается по времени, это не карта GPS. Если табло открыто из чата «Сигнала» и связь доступна, оповещение включается прямо в карточке. Иначе откройте чат и подтвердите выбор рейса.</p><details class="note"><summary>Лицензия на данные</summary><p>Позиции самолётов · <a href="https://www.adsb.lol/">ADSB.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></p><p>Границы регионов · <a href="https://www.naturalearthdata.com/">Natural Earth</a>; координаты · <a href="https://ourairports.com/data/">OurAirports</a> (public domain). Часовые зоны · timezonefinder / <a href="https://github.com/evansiroky/timezone-boundary-builder">Timezone Boundary Builder</a>, © OpenStreetMap contributors. <a href="geo-data.json">Производный набор данных</a> · ODbL 1.0. Наблюдения погоды · <a href="https://aviationweather.gov/data/api/">Aviation Weather Center</a>, METAR.</p></details></main>
+<p class="note">Проверяем онлайн-табло каждые 30 секунд, пока оно открыто. При недоступной прямой связи показываем резервный снимок с временем последней проверки; обновление снимка может задерживаться. Если копия старше 12 минут, показываем только расписание текущего дня: без фактических статусов, задержек и погоды. Устаревшие данные следующего дня не показываем. Аэропорты могут передавать сведения с задержкой. Пометка «Только расписание» означает, что фактический статус пока неизвестен. Местное время и фактическая погода приведены для каждого аэропорта, если доступны. Схема по времени не является GPS-картой. При неизвестном положении показываем условную иллюстрацию маршрута, а не фактическую позицию или подтверждение полёта. Если табло открыто из чата «Сигнала» и связь доступна, оповещение включается прямо в карточке. Иначе откройте чат и подтвердите выбор рейса.</p><details class="note"><summary>Лицензия на данные</summary><p>Позиции самолётов · <a href="https://www.adsb.lol/">ADSB.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></p><p>Границы регионов · <a href="https://www.naturalearthdata.com/">Natural Earth</a>; координаты · <a href="https://ourairports.com/data/">OurAirports</a> (public domain). Часовые зоны · timezonefinder / <a href="https://github.com/evansiroky/timezone-boundary-builder">Timezone Boundary Builder</a>, © OpenStreetMap contributors. <a href="geo-data.json">Производный набор данных</a> · ODbL 1.0. Наблюдения погоды · <a href="https://aviationweather.gov/data/api/">Aviation Weather Center</a>, METAR.</p></details></main>
 <script>function sanitizeBoard(input, now = Date.now()) {
  const MAX=12*60_000, text=(v,n=180)=>typeof v==='string'?v.slice(0,n):'';
  // Board contains current/near-future flights; reject invalid JS dates and wildly out-of-window values.
@@ -279,7 +279,7 @@ function flightMatchesQuery(f,input){
  const currentWeather=w=>w&&Number.isFinite(w.temp)&&Number.isFinite(w.at)&&now()-w.at>=-120000&&now()-w.at<=7200000;
  const currentTrack=f=>f?.state==='air'&&Number.isFinite(f.track?.at)&&now()-f.track.at>=0&&now()-f.track.at<90000?f.track:null;
  let renderedFreshness='';
- function visualFreshness(){const f=data?.rows.find(x=>x.id===open);if(!f)return '';return JSON.stringify([f.id,...['KGD',f.portCode||f.iata].map(k=>Boolean(currentWeather(data.weather?.[data.ports?.[k]?.[4]]))),Boolean(mode==='live'&&currentTrack(f))]);}
+ function visualFreshness(){const f=data?.rows.find(x=>x.id===open);if(!f)return '';return JSON.stringify([f.id,...['KGD',f.portCode||f.iata].map(k=>Boolean(currentWeather(data.weather?.[data.ports?.[k]?.[4]]))),Boolean(mode==='live'&&currentTrack(f)),flightPresentation(f).state,flightPresentation(f).illustration]);}
  const plate=(short,place)=>{
   const port=data?.ports?.[short],region=port&&data?.regions?.[port[0]],zone=port?.[3],weather=port?.[4]&&data?.weather?.[port[4]];
   const showWeather=currentWeather(weather);
@@ -290,7 +290,7 @@ function flightMatchesQuery(f,input){
   return '<div class="port"><b>'+esc(short||'✈')+'</b><span>'+esc(place)+'</span>'+map+t+w+'</div>';
  };
  const progressByFlight=new Map();
- function timed(f){if(mode!=='live'||f.officialStale||f.officialManual)return null;
+ function timed(f){if(mode!=='live'||f.officialStale||f.officialManual||data?.sourceStale===true)return null;
   const key=f?.id;if(!key)return null;
   let previous=progressByFlight.get(key);
   if(previous===undefined){try{const saved=JSON.parse(sessionStorage.getItem('kod39-progress:'+key)||'null');if(saved&&now()-saved.at>=0&&now()-saved.at<4*3600000)previous=saved.progress}catch{}}
@@ -301,6 +301,31 @@ function flightMatchesQuery(f,input){
   }
   return x;
  }
+ // Official departure is a historical fact, not an airborne fix. If KGD has no
+ // second timestamp, animate only an explicitly illustrative never-arriving
+ // route segment; do not infer touchdown or invent an ETA from elapsed time.
+ function flightPresentation(f){
+  if(!f)return {state:'plan',label:'',illustration:false,expired:false};
+  if(f.state==='landed'){
+   const published=/^(?:Рейс )?Прибыл(?:[аи])?(?=$|\s|[.,·])/i.test(f.label||'')?f.label.replace(/^Рейс\s+прибыл/i,'Прибыл'):'';
+   const label=Number.isFinite(f.arrivedAt)&&f.arrivedAt<=now()+60000?'Прибыл в '+hm(f.arrivedAt):published||'Прибыл'+(f.dir==='d'?' в пункт назначения':'');
+   return {state:'landed',label,illustration:false,expired:false};
+  }
+  const t=now(),official=data?.policy==='kgd-only'&&f.source==='Храброво'&&Number.isFinite(f.officialObservedAt)&&f.officialObservedAt>0&&f.officialObservedAt<=t+60000;
+  if(f.state!=='air'||!official)return {state:f.state,label:f.label,illustration:false,expired:false};
+  const end=f.dir==='a'?(f.expected||f.plan):(f.leg?.end||f.remote?.schedule);
+  const expired=Number.isFinite(end)&&end>0&&t>=end;
+  const stale=f.officialStale||f.officialManual||data.sourceStale===true||mode!=='live';
+  // A bounded illustration window is not a predicted flight duration.
+  // Very old departures without a destination reports remain historical facts.
+  const dep=f.dir==='d'?f.actual:f.remote?.actual;
+  const stamp=Number.isFinite(dep)&&dep>0?dep:f.officialObservedAt;
+  const recent=t>=stamp-60000&&t-stamp<=6*3600000;
+  const label=f.dir==='a'?(expired?'Прилёт уточняется':stale?'Вылет подтверждён · прилёт уточняется':'Вылетел в Калининград'):'Вылетел из Храброво · прибытие уточняется';
+  return {state:expired||stale||!recent?'pending':'air',label:label+(stale?' · на '+hm(f.officialObservedAt)+' КЛД':''),illustration:!expired&&recent,expired};
+ }
+ function timeCaption(f,e){return 'По времени · до прилёта ≈ '+e.remaining+' мин · схема, не GPS';}
+ function conditionalCaption(f,view){return view.label+' · Условная анимация маршрута · положение не подтверждено (не GPS)';}
  // A small perspective renderer. Coordinates use metres, X along the runway, Y up.
  // Scene time belongs to the runway, not the viewer's device.
  function runwayConditions(f,up,board,clock){
@@ -800,23 +825,24 @@ function flightMatchesQuery(f,input){
   replay.onclick=()=>play(true);
   play();
  }
- function scene(f){if(mode!=='live')return '<div class="scene"><div class="line">'+plate(f.dir==='a'?f.portCode||f.iata:'KGD',f.dir==='a'?f.city:'Калининград')+plate(f.dir==='a'?'KGD':f.portCode||f.iata,f.dir==='a'?'Калининград':f.city)+'</div><p>Последняя проверка · '+hm(data.sourceChecked||data.checked)+' КЛД</p></div>';
+ function scene(f){const view=flightPresentation(f);if(mode!=='live'&&!view.illustration)return '<div class="scene"><div class="line">'+plate(f.dir==='a'?f.portCode||f.iata:'KGD',f.dir==='a'?f.city:'Калининград')+plate(f.dir==='a'?'KGD':f.portCode||f.iata,f.dir==='a'?'Калининград':f.city)+'</div><p>Последняя проверка · '+hm(data.sourceChecked||data.checked)+' КЛД</p></div>';
   const otherCode=f.portCode||f.iata||'';
   const local=plate('KGD','Калининград'),other=plate(otherCode||'✈',f.city);
-  const landed=f.state==='landed',held=['cancel','change','delay'].includes(f.state);
+  const landed=view.state==='landed',held=['cancel','change','delay'].includes(view.state);
   const start=f.actual||departures.get(f.id);
-  const up=!f.officialStale&&!f.officialManual&&f.dir==='d'&&f.state==='air'&&start&&now()>=start&&now()-start<300000;
+  const up=mode==='live'&&!f.officialStale&&!f.officialManual&&data?.sourceStale!==true&&f.dir==='d'&&f.state==='air'&&start&&now()>=start&&now()-start<300000;
   const wish=up?pick(f,sendoffs):landed&&f.dir==='a'?pick(f,greetings):'';
   const movie='<div class="scene arrival"><div class="line">'+(f.dir==='a'?other+local:local+other)+'</div><canvas id="touchdown" data-mode="'+(up?'up':'down')+'" width="720" height="360" aria-hidden="true"></canvas>'+
-   (wish?'<div id="wish">'+wish+'</div>':'')+'<div class="line"><p>'+esc(num(f.n))+' · '+esc(f.label)+'</p><button id="replay" aria-label="Повторить '+(up?'взлёт':'посадку')+'">↻ Повтор</button></div></div>';
+   (wish?'<div id="wish">'+wish+'</div>':'')+'<div class="line"><p>'+esc(num(f.n))+' · '+esc(view.label)+'</p><button id="replay" aria-label="Повторить '+(up?'взлёт':'посадку')+'">↻ Повтор</button></div></div>';
   if(landed)return movie;
-  const live=currentTrack(f);
+  const live=data?.policy==='kgd-only'||view.expired?null:currentTrack(f);
   const path='M23 77 C79 -8 207 6 277 77';
-  const estimate=timed(f);
-  const p=estimate?.progress??(Number.isFinite(live?.progress)?Math.min(1,Math.max(0,live.progress)):(landed?1:0));
-  const caption=f.arrivedAt||f.officialObservedAt?f.label:estimate?'По времени · до прилёта ≈ '+estimate.remaining+' мин':live?'В полёте · до прибытия ≈ '+live.km+' км':landed?'Самолёт приземлился':f.state==='air'?'В полёте · ждём обновления · положение не подтверждено':f.state==='pending'?f.label+' · положение не подтверждено':f.label;
-  const marker=estimate||live&&Number.isFinite(live.progress)||landed;
-  const flying=!!(marker&&(live||estimate));
+  const estimate=view.expired?null:timed(f);
+  const marker=estimate||live&&Number.isFinite(live.progress);
+  const illustrative=!marker&&view.illustration;
+  const p=estimate?.progress??(Number.isFinite(live?.progress)?Math.min(1,Math.max(0,live.progress)):illustrative?.5:0);
+  const caption=estimate?timeCaption(f,estimate):live?'В полёте · до прибытия ≈ '+live.km+' км':illustrative?conditionalCaption(f,view):f.state==='air'||view.state==='pending'?view.label+(f.state==='air'&&!view.expired?' · ждём обновления':'')+' · положение не подтверждено':view.label;
+  const flying=!!(marker&&(live||estimate)),moving=flying||illustrative;
   const clouds='<path d="M-40 98V86Q-15 80 4 87Q21 77 43 90Q62 87 76 98Q100 93 114 101H-40ZM186 104Q209 89 223 94Q237 82 254 87Q272 75 292 84Q318 73 340 78V106Z"/>';
   return (up?movie+'<div class="scene sky">':'<div class="scene sky"><div class="line">'+(f.dir==='a'?other+local:local+other)+'</div>')+
    '<svg viewBox="0 0 300 106" aria-hidden="true"><defs>'+
@@ -826,13 +852,13 @@ function flightMatchesQuery(f,input){
    '<ellipse cx="198" cy="80" rx="140" ry="38" fill="url(#halo)"/>'+
    '<path d="M-20 99 Q145 40 320 99V106H-20Z" fill="#352552" stroke="#ffc99a" stroke-width=".8"/>'+
    '<path d="M25 95Q154 51 280 96M83 106Q149 32 216 106M50 104Q161 72 253 104" stroke="#c9afea" opacity=".27" stroke-width=".75" fill="none"/>'+
-   '<g transform="translate(0 -20)" fill="#f3d9fc" opacity=".13"><g class="'+(flying?'drift':'')+'">'+clouds+'</g></g>'+
-   '<g fill="#cfa8ef" opacity=".26"><g class="'+(flying?'drift near':'')+'">'+clouds+'</g></g>'+
+   '<g transform="translate(0 -20)" fill="#f3d9fc" opacity=".13"><g class="'+(moving?'drift':'')+'">'+clouds+'</g></g>'+
+   '<g fill="#cfa8ef" opacity=".26"><g class="'+(moving?'drift near':'')+'">'+clouds+'</g></g>'+
    '<g fill="none"><path d="'+path+'" stroke="#e2ceff" stroke-width="1.6" stroke-dasharray="3 5" opacity=".75"/>'+
    (flying?'<g stroke="url(#tail)"><path id="trail" d="'+trail(p)+'" stroke-width="7" opacity=".21"/><path id="trace" d="'+trail(p)+'" stroke-width="2.25"/></g><path class="stream" d="'+path+'" stroke="#fff" stroke-dasharray="1 41" stroke-linecap="round" stroke-width="2"/>':'')+'</g>'+
    [23,277].map(x=>'<circle cx="'+x+'" cy="77" r="9" opacity=".3" fill="#ecdbfa" class="'+(flying&&x===277?'pulse':'')+'"/><circle cx="'+x+'" cy="77" r="4" fill="#ffdb9c"/>').join('')+
-   (marker?'<g id="jet" transform="'+pose(p)+'"><path transform="translate(-2 5)" d="'+plane+'" fill="#170f32" opacity=".42"/><g class="'+(flying?'bank':'')+'"><path d="'+plane+'" fill="'+(held?'#f7b271':'url(#hull)')+'"/><path d="M13 -2L17 -1V1L13 2Z" fill="#49335f"/><path d="M-20 0L-12 -1V1Z" fill="#f28849"/>'+
-    (flying?'<g class="beacon"><circle cx="-7" cy="-17" r="2" fill="#ff8573"/><circle cx="-7" cy="17" r="2" fill="#78ffce"/></g>':'')+'</g></g>':'<g id="jetStatus" transform="translate(150 92) scale(.60)" aria-hidden="true"><path class="'+(f.state==='pending'||f.state==='air'?'beacon':'')+'" d="'+plane+'" fill="'+(held?'#f7b271':'#d7c6ea')+'" opacity=".95"/>'+(['cancel','change'].includes(f.state)?'<path d="M-21 -18L21 18" stroke="#f7b271" stroke-width="4"/>':'')+'</g>')+
+   (marker||illustrative?'<g id="'+(illustrative?'jetSchematic':'jet')+'" transform="'+pose(p)+'"><path transform="translate(-2 5)" d="'+plane+'" fill="#170f32" opacity=".42"/><g class="'+(moving?'bank':'')+'"><path d="'+plane+'" fill="'+(held?'#f7b271':'url(#hull)')+'"/><path d="M13 -2L17 -1V1L13 2Z" fill="#49335f"/><path d="M-20 0L-12 -1V1Z" fill="#f28849"/>'+
+    (moving?'<g class="beacon"><circle cx="-7" cy="-17" r="2" fill="#ff8573"/><circle cx="-7" cy="17" r="2" fill="#78ffce"/></g>':'')+'</g></g>':'<g id="jetStatus" transform="translate(150 92) scale(.60)" aria-hidden="true"><path class="'+(view.state==='pending'||view.state==='air'?'beacon':'')+'" d="'+plane+'" fill="'+(held?'#f7b271':'#d7c6ea')+'" opacity=".95"/>'+(['cancel','change'].includes(f.state)?'<path d="M-21 -18L21 18" stroke="#f7b271" stroke-width="4"/>':'')+'</g>')+
    '</svg><p id="flightCaption">'+esc(num(f.n))+' · '+esc(caption)+'</p></div>';
  }
  // Position and tangent of the same cubic used for the visible route.
@@ -850,16 +876,30 @@ function flightMatchesQuery(f,input){
   return 'translate('+x+' '+y+') rotate('+angle+') scale('+(.55+.27*Math.sin(Math.PI*t))+')';
  }
  function animateTrack(){
-  const jet=$('jet'),f=data?.rows.find(r=>r.id===open);
-  if(!jet||!timed(f))return;
+  const jet=$('jet'),schematic=$('jetSchematic'),f=data?.rows.find(r=>r.id===open);
+  if(!f)return;
+  if(schematic&&flightPresentation(f).illustration){
+   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+   function illustrate(){
+    if(!schematic.isConnected||document.hidden)return;
+    const view=flightPresentation(f);
+    if(!view.illustration){render();return}
+    const q=(now()%5600+5600)%5600/5600,p=.25+.50*q;
+    schematic.setAttribute('transform',pose(p));
+    schematic.setAttribute('opacity',String(Math.min(1,q*10,(1-q)*10)));
+    setTimeout(illustrate,40);
+   }
+   illustrate();return;
+  }
+  if(!jet||flightPresentation(f).expired||!timed(f))return;
   function advance(){
    if(!jet.isConnected)return;
-   const estimate=timed(f);
+   const estimate=flightPresentation(f).expired?null:timed(f);
    if(!estimate){render();return}
    const p=estimate.progress;
    jet.setAttribute('transform',pose(p));
    for(const id of ['trail','trace'])$(id)?.setAttribute('d',trail(p));
-   $('flightCaption').textContent=num(f.n)+' · По времени · до прилёта ≈ '+estimate.remaining+' мин';
+   $('flightCaption').textContent=num(f.n)+' · '+timeCaption(f,estimate);
    setTimeout(advance,1000);
   }
   advance();
@@ -888,21 +928,23 @@ function flightMatchesQuery(f,input){
    '<div class="follow">Подписаться на КОД 39<br>'+link('https://t.me/kod39','Telegram')+link('https://vk.ru/kod39media','ВКонтакте')+'</div>':'')+'</section>';
  }
  function detail(f){
+  const view=flightPresentation(f);
   const line=(label,val)=>val?'<p><span>'+label+'</span>'+esc(val)+'</p>':'';
   const movement=f.dir==='a'?'Прилёт':'Вылет';
   return '<div class="detail">'+scene(f)+watchCard(f)+guide(f)+'<div class="grid">'+
-   line(movement+' по плану',dm(f.plan)+' · '+hm(f.plan))+line('Статус',f.label)+line('Фактический вылет',f.actual?hm(f.actual)+' КЛД':'')+line('Прибытие',f.arrivedAt?hm(f.arrivedAt)+' КЛД':'')+
+   line(movement+' по плану',dm(f.plan)+' · '+hm(f.plan))+line('Статус',view.label)+line('Фактический вылет',f.actual?hm(f.actual)+' КЛД':'')+line('Прибытие',f.arrivedAt?hm(f.arrivedAt)+' КЛД':'')+
    (f.expected?line('Расчётное время',dm(f.expected)+' · '+hm(f.expected)):'')+
    line('Стойки в Храброво',f.desk)+line('Выход в Храброво',f.gate)+line('Авиакомпания',f.company)+line('Тип самолёта',Object.hasOwn(types,f.aircraft)?types[f.aircraft][0]:'')+line('Аэропорт '+(f.dir==='a'?'вылета':'прилёта'),f.airport||f.city)+
    line('Другие номера рейса',f.aliases.map(num).join(', '))+'</div>'+
    (f.remote&&!f.track&&f.remote.report.toLowerCase()!=='по расписанию'?'<div class="remote"><b>'+esc(f.remote.place)+'</b><br>'+esc(f.remote.report)+'<small>'+hm(f.remote.at)+' КЛД</small></div>':'');
  }
  function row(f){
+  const view=flightPresentation(f);
   const alt=f.expected&&f.expected!==f.plan;
   const t=alt?'<s>'+hm(f.plan)+'</s><br><small>'+hm(f.expected)+'</small>':hm(f.plan);
   const extra=dm(f.expected||f.plan)!==dm(now())?'<span class="sub">'+dm(f.expected||f.plan)+'</span>':'';
   const desc=[num(f.n),f.country,f.iata||f.airport,f.company].filter(Boolean).join(' · ');
-  return '<article id="'+esc(f.id)+'" class="'+(open===f.id?'open':'')+'"><button class="row" aria-expanded="'+(open===f.id)+'"><span class="time">'+t+extra+'</span><span><strong>'+esc(f.city)+'</strong><span class="sub">'+esc(desc)+'</span></span><span class="badge '+esc(f.state)+'">'+esc(f.label)+'</span><span aria-hidden="true" class="chev">›</span></button>'+(open===f.id?detail(f):'')+'</article>';
+  return '<article id="'+esc(f.id)+'" class="'+(open===f.id?'open':'')+'"><button class="row" aria-expanded="'+(open===f.id)+'"><span class="time">'+t+extra+'</span><span><strong>'+esc(f.city)+'</strong><span class="sub">'+esc(desc)+'</span></span><span class="badge '+esc(view.state)+'">'+esc(view.label)+'</span><span aria-hidden="true" class="chev">›</span></button>'+(open===f.id?detail(f):'')+'</article>';
  }
  function render(jump=false){
   const rawQuery=$('q').value,q=tidy(rawQuery),old=open&&$(open),before=old?old.getBoundingClientRect().top:NaN;

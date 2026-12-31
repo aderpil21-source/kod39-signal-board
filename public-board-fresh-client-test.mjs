@@ -4,7 +4,7 @@ const T=Date.parse('2026-12-31T12:00:00Z'),id='d20261231-SU1234',base={id,dir:'d
 const raw=(r=base,checked=T,extra={})=>({checked,rows:[r],...extra});
 async function h({live=raw(),copy=raw(),watches=[],query='',signed=true,flightId=id}={}){let time=T,response=live,snapshot=copy,watchMode='ok',watchIds=watches,seq=0;const actions=[],reqs=[],nodes=new Map(),event=new Map(),intervals=[],timers=new Map(),focus=[];
 const RealDate=Date;class Clock extends RealDate{constructor(...a){super(...(a.length?a:[time]))}static now(){return time}}
-const mk=id=>({id,value:'',textContent:'',innerHTML:'',hidden:false,disabled:false,dataset:{},setAttribute(){},addEventListener(){},getBoundingClientRect(){return{top:0}},querySelectorAll(){return[]},querySelector(sel){return{disabled:false,focus(){focus.push(sel)}}},scrollIntoView(){},click(){this.onclick?.()},getContext(){return null},remove(){}});
+const mk=id=>({id,value:'',textContent:'',innerHTML:'',hidden:false,disabled:false,dataset:{},isConnected:true,attrs:{},setAttribute(k,v){this.attrs[k]=v},addEventListener(){},getBoundingClientRect(){return{top:0}},querySelectorAll(){return[]},querySelector(sel){return{disabled:false,focus(){focus.push(sel)}}},scrollIntoView(){},click(){this.onclick?.()},getContext(){return null},remove(){}});
 for(const id of ['clock','rows','pick','a','d','an','dn','title','toggle','notice','q','intl','top','reload','stamp','main-menu-link','board-reserve'])nodes.set(id,mk(id));
 const document={hidden:false,activeElement:null,getElementById(id){if(nodes.has(id))return nodes.get(id);if(nodes.get('rows').innerHTML.includes('id="'+id+'"')){nodes.set(id,mk(id));return nodes.get(id)}return null},querySelectorAll(){return[]},addEventListener(k,v){event.set(k,v)}};
 const fetch=async(url,opt)=>{reqs.push(url);if(url.includes('watch')){const a=JSON.parse(opt.body);actions.push({action:a.action,flight:a.flight});if(watchMode==='hang')return new Promise(()=>{});if(a.action==='off')watchIds=watchIds.filter(k=>k!==a.flight);if(a.action==='on')watchIds.push(a.flight);return Response.json({watches:watchIds})}const v=url.includes('workers.dev')?response:snapshot;if(v instanceof Error)throw v;return Response.json(v)};
@@ -50,4 +50,25 @@ test('intentional schedule cache in direct board respects due time; actual HTTP 
  assert.equal(direct.nodes.get('stamp').textContent,'Табло Храброво на 13:53 КЛД');
  const reserve=await h({live:Error('offline'),copy:data});
  assert.match(reserve.nodes.get('stamp').textContent,/обновление недоступно/);
+});
+
+const officialExtra={policy:'kgd-only',sourceChecked:T,sourceStale:false,sourceNextCheck:T+5*60000};
+const officialRow={...base,source:'Храброво',officialObservedAt:T,officialStale:false,officialManual:false,state:'air',label:'Вылетел',actual:T-25*60000,plan:T-35*60000};
+test('public Pages official departure without remote ETA: illustrative moving route, no fictitious trace or destination marker',async()=>{
+ const x=await h({live:raw(officialRow,T,officialExtra),signed:false});assert.match(x.html(),/id="jetSchematic"/);assert.match(x.html(),/Вылетел из Храброво · прибытие уточняется/);assert.match(x.html(),/Условная анимация маршрута · положение не подтверждено \(не GPS\)/);
+ assert.doesNotMatch(x.html(),/id="jet"|id="trail"|id="trace"|до прилёта ≈|id="touchdown"/);
+ const jet=x.nodes.get('jetSchematic'),before=jet.attrs.transform;assert.ok(before);x.setTime(T+1000);
+ const timer=[...x.timers.values()].findLast(t=>t.ms===40);assert.ok(timer);timer.f();assert.notEqual(jet.attrs.transform,before);assert.deepEqual(x.actions,[]);
+ const stale=raw({...officialRow,officialObservedAt:T-10*60000,officialManual:true,officialStale:true},T-2*60000,{...officialExtra,sourceChecked:T-10*60000,sourceStale:true});
+ const y=await h({live:Error('offline'),copy:stale,signed:false});assert.match(y.html(),/id="jetSchematic"/);assert.match(y.html(),/13:50 КЛД.*Условная анимация/);assert.doesNotMatch(y.html(),/id="jet"|id="trail"|id="touchdown"/);
+ const expiredCopy={...stale,checked:T-14*60000};
+ const z=await h({live:Error('offline'),copy:expiredCopy,signed:false});assert.match(z.html(),/id="jetSchematic"/);assert.match(z.html(),/13:50 КЛД.*Условная анимация/);assert.doesNotMatch(z.html(),/id="jet"|id="trail"|id="touchdown"/);assert.deepEqual(z.actions,[]);
+});
+test('public Pages exact inbound arrival and expired arrival ETA never display a departing plane or invented touchdown',async()=>{
+ const a={...officialRow,id:'a20261231-N4281',dir:'a',n:'N4281',city:'Санкт-Петербург',iata:'LED',actual:undefined,plan:T+12*60000};
+ const first=await h({live:raw(a,T,officialExtra),flightId:a.id,signed:false});assert.match(first.html(),/id="jetSchematic"/);
+ const expired={...a,plan:T-60000};
+ const x=await h({live:raw(expired,T,officialExtra),flightId:a.id,signed:false});assert.match(x.html(),/Прилёт уточняется/);assert.match(x.html(),/id="jetStatus"/);assert.doesNotMatch(x.html(),/id="jetSchematic"|id="jet"|id="touchdown"/);
+ const landed={...expired,state:'landed',label:'Вылетел',arrivedAt:T-5000};x.setTime(T+30000);x.setLive(raw(landed,T+30000,officialExtra));await x.reload();assert.match(x.html(),/Прибыл в 13:59/);assert.match(x.html(),/id="touchdown"/);assert.doesNotMatch(x.html(),/Вылетел|id="jetSchematic"|id="jet"/);
+ const cancelled={...a,state:'cancel',label:'Отменён'};const c=await h({live:raw(cancelled,T,officialExtra),flightId:a.id,signed:false});assert.match(c.html(),/Отменён/);assert.doesNotMatch(c.html(),/id="touchdown"|id="jetSchematic"|id="jet"/);
 });
