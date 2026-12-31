@@ -300,8 +300,41 @@ function flightMatchesQuery(f,input){
   return x;
  }
  // A small perspective renderer. Coordinates use metres, X along the runway, Y up.
+ // Scene time belongs to the runway, not the viewer's device.
+ function runwayConditions(f,up,board,clock){
+  const code=(up?f.dir==='d':f.dir==='a')?'KGD':f.portCode||f.iata;
+  const port=board.ports?.[code],metar=board.weather?.[port?.[4]],stamp=up?f.actual:f.arrivedAt;
+  const at=Number.isFinite(stamp)&&stamp>0&&stamp<=clock?stamp:clock;
+  const report=metar&&Number.isFinite(metar.temp)&&metar.at<=clock+120000&&clock-metar.at<=7200000&&Math.abs(at-metar.at)<=7200000?metar.description||'':'';
+  const fog=/туман|дымка/.test(report),snow=/снег/.test(report),rain=/дождь|гроз|осадки/.test(report);
+  const cloud=fog||snow||rain||/пасмурно/.test(report)?1:report==='облачно'?.75:/переменная/.test(report)?.45:!report ? .32 : .12;
+  const coords={KGD:[54.89,20.59],SVO:[55.97,37.41],VKO:[55.6,37.26],DME:[55.41,37.9],LED:[59.8,30.26],MSQ:[53.88,28.03],AER:[43.45,39.96],KZN:[55.61,49.28],SVX:[56.74,60.8],OVB:[55.01,82.65],TJM:[57.19,65.32],PEE:[57.92,56.02],SSH:[27.98,34.39],HRG:[27.18,33.8]};
+  let altitude=12;
+  if(Object.hasOwn(coords,code)){
+   const [lat,lon]=coords[code],r=Math.PI/180,d=new Date(at),day=(at-Date.UTC(d.getUTCFullYear(),0,1))/86400000;
+   const dec=23.44*r*Math.sin((day-80)*2*Math.PI/365.25),angle=((day%1)*360+lon-180)*r;
+   altitude=Math.asin(Math.sin(lat*r)*Math.sin(dec)+Math.cos(lat*r)*Math.cos(dec)*Math.cos(angle))/r;
+  }else{
+   const hour=zoned(port?.[3],at);
+   if(hour)altitude=-35*Math.cos(parseInt(hour,10)*Math.PI/12);
+  }
+  return {code,rain,snow,fog,cloud,altitude,night:altitude< -6,dusk:altitude>=-6&&altitude<6};
+ }
  const types={A319:['Airbus A319',.9],A320:['Airbus A320',1],A321:['Airbus A321',1.09],A20N:['Airbus A320neo',1],A21N:['Airbus A321neo',1.09],B737:['Boeing 737-700',.91],B738:['Boeing 737-800',1.035],B739:['Boeing 737-900',1.09],B38M:['Boeing 737 MAX 8',1.035],SU95:['Superjet 100',.81],E190:['Embraer 190',.93],E195:['Embraer 195',1],E75L:['Embraer 175',.83],A332:['Airbus A330-200',1.04],A333:['Airbus A330-300',1.09],A359:['Airbus A350-900',1.09],B77W:['Boeing 777-300ER',1.1],B772:['Boeing 777-200',1.06],B752:['Boeing 757-200',1.09],B763:['Boeing 767-300',1.06]};
  const liveries={
+  '5P':[/pyramids|пирамидс/i,'PYRAMIDS','#172f59','#cfaa54'],
+  MS:[/egypt\s*air|иджиптэйр/i,'EGYPTAIR','#162864','#4b9fc2'],
+  TK:[/turkish airlines|турецкие авиалинии/i,'TURKISH AIRLINES','#c41932','#e3293e'],
+  PC:[/pegasus|пегасус/i,'flypgs.com','#ec3924','#ffcb15'],
+  XC:[/corendon/i,'Corendon','#d91e3b','#fbc435'],
+  XQ:[/sunexpress/i,'SunExpress','#124d9a','#f48724'],
+  HY:[/uzbekistan air|узбекские авиалинии/i,'Uzbekistan','#0a89bd','#4abf70'],
+  FZ:[/flydubai/i,'flydubai','#1267a3','#f58127'],
+  G9:[/air arabia/i,'Air Arabia','#c41d38','#9299ae'],
+  EW:[/eurowings/i,'Eurowings','#933568','#50c5d4'],
+  WZ:[/red wings|ред вингс/i,'Red Wings','#d81631','#8c9dad'],
+  ZF:[/azur air|азур эйр/i,'AZUR air','#0a3981','#ea3243'],
+
   SU:[/аэрофлот|aeroflot/i,'АЭРОФЛОТ','#173878','#ff722c'],
   N4:[/nordwind|северный ветер/i,'NORDWIND','#ce1938','#e5203c'],
   FV:[/россия|rossiya/i,'РОССИЯ','#ce1636','#99172d'],
@@ -313,8 +346,8 @@ function flightMatchesQuery(f,input){
   UT:[/ютэйр|utair/i,'Utair','#17386e','#2982cf'],
   D2:[/северсталь|severstal/i,'СЕВЕРСТАЛЬ','#15366d','#ff6635'],
   A4:[/азимут|azimuth/i,'АЗИМУТ','#ee5c26','#1a8ecd'],
-  SM:[/air cairo/i,'Air Cairo','#582579','#ff9838'],
-  UJ:[/almasria/i,'AlMasria','#1756a0','#df2735']
+  SM:[/air\s*cairo|эйр каиро/i,'Air Cairo','#582579','#ff9838'],
+  UJ:[/al\s*masria|аль.?масрия/i,'AlMasria','#1756a0','#df2735']
  };
  function paintFor(f){
   const company=String(f.company||'').trim();
@@ -325,7 +358,7 @@ function flightMatchesQuery(f,input){
  function showLanding(){
   const canvas=$('touchdown');
   if(!canvas)return;
-  const c=canvas.getContext('2d');if(!c){canvas.hidden=true;return}
+  let c=canvas.getContext('2d');if(!c){canvas.hidden=true;return}
   const flight=data.rows.find(r=>r.id===open)||{};
   const [carrier,title,main,accent]=paintFor(flight);
   const type=Object.hasOwn(types,flight.aircraft)?flight.aircraft:'';
@@ -370,8 +403,45 @@ function flightMatchesQuery(f,input){
   function bulb(x,y,r,color){
    dot(x,y,r*3,color+'22');dot(x,y,r*1.7,color+'55');dot(x,y,r,color);
   }
-  const sky=grad(0,122,'#281946','#674486','#db8594','#ffbe82');
-  const field=grad(118,360,'#473452','#27203c','#16152d');
+  const {rain,snow,fog,cloud,altitude,night,dusk}=runwayConditions(flight,takingOff,data,now());
+  const wet=rain||snow||fog,dark=night||dusk,over=cloud>.65;
+  const palette=night?['#060d23','#16264b','#413a64','#755175']:dusk?['#241b48','#764988','#e78385','#ffc688']:over?['#516882','#8da4ba','#c5d3df','#e0e4eb']:['#235fa1','#58a1dc','#99d4f5','#ffe6c9'];
+  const sky=grad(0,132,...palette),field=grad(118,360,...(dark?['#473452','#27203c','#16152d']:snow?['#bfc9dc','#dee5f1','#9eabc1']:['#78857e','#596869','#374155']));
+  const pavement=grad(156,355,...(night?['#31304b','#0b1121']:dusk?['#584763','#22213e']:wet?['#92a2b3','#353f53']:['#7c8290','#484f5e']));
+  let seed=39541;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const instances=(count,build)=>Array.from({length:count},(_,i)=>build(i));
+  const drops=instances(snow?164:rain?202:0,()=>[rand()*810,rand()*380,rand(),rand()*tau]);
+  const clouds=instances(20,()=>[rand()*940,rand()*78-15,32+rand()*104,12+rand()*39]);
+  const lamps=instances(76,i=>[i*11,i%2,i%4?'#ffe6b7':'#98dec9']);
+  function buffer(w,h){
+   const b=document.createElement('canvas');b.width=w;b.height=h;return b.getContext('2d',{willReadFrequently:w===144});
+  }
+  // Procedural asphalt height, finite-difference normals and roughness.
+  // Bake dielectric GGX specular into a small repeatable tile once per scene.
+  const asphalt=buffer(256,128),tile=asphalt.createImageData(256,128);
+  const height=Float32Array.from({length:32768},()=>rand());
+  for(let i=0;i<height.length;i++){
+   const x=i%256,y=i>>8,grain=height[i],rough=(rain?.21:snow?.56:.71)+grain*.19;
+   const dx=height[y*256+((x+1)%256)]-grain,dy=height[(i+256)%32768]-grain;
+   const nh=1/Math.sqrt(1+.12*(dx*dx+dy*dy)),a2=rough**4;
+   const D=a2/(PI*(nh*nh*(a2-1)+1)**2),nv=.2+.2*grain,k=(rough+1)**2/8;
+   const G=(nv/(nv*(1-k)+k))**2,F=.04+.96*(1-nv)**5;
+   const glint=min(1,D*F*G/(4*nv*nv)),v=grain*.34+glint;
+   tile.data.set([v>.21?230:12,v>.21?235:16,v>.21?255:24,12+Math.abs(v-.21)*44],4*i);
+  }
+  asphalt.putImageData(tile,0,0);
+  const mirror=wet?buffer(360,180):null,glowMap=buffer(144,72);
+  function halo(x,y,r,color,strength){
+   const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,color+'00');
+   c.save();c.globalAlpha*=strength;c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);c.restore();
+  }
+  const sprites=new Map();
+  for(const color of ['#ffe6b7','#98dec9']){
+   const target=c;c=buffer(12,12);bulb(6,6,1.3,color);sprites.set(color,c.canvas);c=target;
+  }
+  const shade=c.createRadialGradient(360,173,85,360,173,410);
+  shade.addColorStop(0,'#00000000');shade.addColorStop(1,night?'#04072088':'#17153456');
   function frame(t){
    const roll=ease((t-1.95)/1.4),orbit=ease(t/5.6);
    const yaw=.17+.52*orbit,ca=cos(yaw),sa=sin(yaw);
@@ -385,20 +455,37 @@ function flightMatchesQuery(f,input){
     const scale=focus/max(5,dist-sa*x-ca*z);
     return [360+scale*(ca*x-sa*z),99+scale*(dist*.174-y)];
    }
+   let reflected=false;
    function body(x,y,z){
     x*=length;z*=span;
-    return project(shift-2+(x+2)*cos(pitch)-y*sin(pitch),h+y*cos(pitch)+(x+2)*sin(pitch),z);
+    return project(shift-2+(x+2)*cos(pitch)-y*sin(pitch),(reflected?-1:1)*(h+y*cos(pitch)+(x+2)*sin(pitch)),z);
    }
    const surface=(pts,col)=>poly(pts.map(p=>project(...p)),col);
    const panel=(pts,col)=>poly(pts.map(p=>body(...p)),col);
    c.fillStyle=sky;c.fillRect(0,0,720,128);
    c.fillStyle=field;c.fillRect(0,122,720,238);
-   const sunX=535-45*orbit;
-   dot(sunX,93,61,'#ffb06820');dot(sunX,93,41,'#ffc07928');dot(sunX,93,25,'#ffe1ac');
-   for(let i=0;i<34;i++)dot((i*179+4)%720,5+i*43%77,i%3*.38+.45,'#fff2e690');
+   const sunX=535-45*orbit,sunY=night?48:max(16,93-altitude*2);
+   if(!over){
+    halo(sunX,sunY,night?64:132,night?'#9ccfff':'#ffe6b1',night?.4:.84);
+    dot(sunX,sunY,night?12:dusk?24:17,night?'#dceaff':'#fff3c3');
+   }
+   if(night&&!over)for(let i=0;i<42;i++)dot((i*179+4)%720,5+i*43%77,i%3*.38+.45,'#fff2e690');
+   c.save();c.beginPath();c.rect(0,0,720,122);c.clip();
+   for(const [x,y,w,h] of clouds){
+    c.save();c.translate((x+travel*.05)%940-110,y);c.scale(1,h/w);
+    halo(0,0,w,night?'#8390b7':over?'#3c5474':'#ffffff',cloud*.42);c.restore();
+   }
+   if(!night&&!over){
+    c.globalCompositeOperation='screen';
+    for(let i=0;i<7;i++){
+     const x=sunX-240+i*58,g=grad(sunY,132,'#ffecb000','#ffecb01d','#ffdbaa00');
+     poly([[sunX+i*3,sunY],[x-24,135],[x+42,135]],g);
+    }
+   }
+   c.restore();
    for(let i=0;i<90;i++){
     const x=i*9-travel*.2%9;
-    c.fillStyle='#594063';c.fillRect(x,118-(i*43%9),11,13);
+    c.fillStyle=dark?'#382e4c':fog?'#a8b5c3':'#637590';c.fillRect(x,118-(i*43%9),11,13);
     if(i%3===0)dot(x,120,1.3,'#ffde99');
    }
    const tower=145-74*orbit;
@@ -406,14 +493,23 @@ function flightMatchesQuery(f,input){
    poly([[tower-11,91],[tower-17,75],[tower+17,75],[tower+11,91]],'#302341');
    c.fillStyle='#ffd9aa';c.fillRect(tower-12,79,24,4);
    c.fillStyle='#392949';c.fillRect(tower-1,57,2,20);bulb(tower,56,2,'#ff9071');
-   for(let i=0;i<76;i++)bulb((i*11+720-travel*.55%11)%720,132+i%2,1.3,i%4?'#ffe6b7':'#98dec9');
+   for(const [x,y,color] of lamps)c.drawImage(sprites.get(color),(x+720-travel*.55%11)%720-6,126+y);
    const road=(x,z,w,d,col)=>surface([[x,0,z],[x+w,0,z],[x+w,0,z+d],[x,0,z+d]],col);
-   road(-190,-19,275,38,grad(180,355,'#433c5c','#24223e'));
+   road(-190,-19,275,38,pavement);
+   c.save();c.beginPath();
+   for(const [x,z] of [[-190,-19],[85,-19],[85,19],[-190,19]])c.lineTo(...project(x,0,z));
+   c.closePath();c.clip();
+   for(let i=0;i<4;i++)for(let j=0;j<3;j++)c.drawImage(asphalt.canvas,i*256-(travel*8)%256,128+j*96,256,96);
+   c.restore();
    for(const z of [-18,18]){
     road(-190,z,275,.22,'#afa4c4');
     for(let i=-16;i<10;i++){
      const x=8*i-travel%8,[u,v]=project(x,.18,z);
-     if(u>-5&&u<725&&v<370)bulb(u,v,1.1+(v-120)/94,t>2.1&&x<80*(t-2.1)-35?'#83f3c1':'#ffe6b4');
+     if(u>-5&&u<725&&v<370){
+      const color=t>2.1&&x<80*(t-2.1)-35?'#83f3c1':'#ffe6b4';
+      bulb(u,v,1.1+(v-120)/94,color);halo(u,v,dark?14:8,color,.42);
+      if(wet){c.save();c.translate(u,v+15);c.scale(.14,1);halo(0,0,24,color,.6);c.restore()}
+     }
     }
    }
    for(let i=-8;i<6;i++)road(i*15-travel%15,-.22,7,.44,'#e1daee');
@@ -427,6 +523,7 @@ function flightMatchesQuery(f,input){
     for(let i=0;i<32;i++)pts.push([shift+cos(i*tau/32)*(17*length+k*.4),.01,sin(i*tau/32)*(1.8+lift*.5+k*.55)]);
     surface(pts,'rgba(9,6,27,'+(.22/(1+lift))+')');
    }
+   function drawAircraft(){
    function tube(profile,z,colors){
     for(let j=0;j<14;j++){
      const a=PI*j/14,b=PI*(j+1)/14;
@@ -472,6 +569,10 @@ function flightMatchesQuery(f,input){
     panel([[-16.6,6,.02],[-15.1,6.45,.02],[-13.8,5.05,.02],[-16.25,3.8,.02]],'#fff');
     panel([[-16.45,4.9,.03],[-14.3,5.57,.03],[-13.1,4.3,.03],[-16.1,2.4,.03]],'#2868bb');
     panel([[-16.27,3.67,.04],[-13.45,4.69,.04],[-12.75,3.92,.04],[-15.99,1.53,.04]],'#e72d39');
+   }else if(carrier==='5P'){
+    for(let k=0;k<3;k++)panel([[-16+k*.38,1.84+k*.41,.02],[-14.64,4.52-k*.43,.02],[-12.6-k*.6,1.84+k*.41,.02]],k%2?main:accent);
+   }else if(carrier==='SM'){
+    for(let k=0;k<3;k++)panel([[-16.4+k*.11,5.5-k*1.1,.02],[-15.1,4.2-k,.02],[-13.1+k*.45,3.8-k,.02],[-15.9,3.95-k,.02]],k%2?'#fff':accent);
    }else if(carrier==='N4'){
     for(let i=0;i<3;i++)panel([[-16.12,2+i*.74,.02],[-14.2,3.1+i*.7,.02],[-13.1-i*.52,3.3+i*.69,.02],[-14.45,2.6+i*.7,.02]],'#fff');
    }else if(carrier==='FV'){
@@ -507,6 +608,52 @@ function flightMatchesQuery(f,input){
    panel([[13.2,.7,1.22],[14.45,.65,.89],[15.51,.18,.3],[15.31,.04,.86],[13.2,.24,1.45]],'#302648');
    panel([[14.22,.7,.98],[14.34,.7,.94],[14.6,.18,1.18],[14.5,.18,1.2]],'#f7e7dd');
    wing(1);
+   }
+   if(mirror){
+    // Reflect the vertices in the runway plane before perspective division.
+    const dest=c;c=mirror;c.save();c.clearRect(0,0,360,180);c.scale(.5,.5);
+    reflected=true;drawAircraft();reflected=false;c.restore();c=dest;
+    c.save();c.globalAlpha=rain?.26:fog?.06:.045;
+    for(let y=81;y<180;y+=2){
+     const offset=sin(y*14.23+t*5)*1.45;
+     c.drawImage(mirror.canvas,0,y,360,2,offset,y*2,720,4);
+    }
+    c.restore();
+   }
+   drawAircraft();
+   // Depth-dependent scatter, landing lamps and layered precipitation.
+   if(wet||dark){
+    const [lx,ly]=body(12,-.9,0);
+    c.save();c.globalCompositeOperation='screen';
+    const cone=c.createLinearGradient(lx,ly,lx+180,ly);
+    cone.addColorStop(0,'#ffeec7aa');cone.addColorStop(.42,fog?'#f0eef54a':'#ffeec71a');cone.addColorStop(1,'#ffeec700');
+    poly([[lx,ly-2],[lx+200,ly-7],[lx+200,ly+57],[lx,ly+2]],cone);
+    halo(lx,ly,18,'#fff2c2',.85);c.restore();
+   }
+   if(fog||snow||rain){
+    c.fillStyle=grad(85,335,night?'#9bacca00':'#ceddea00',night?'#a1bddb':'#e2edf8',night?'#9bacca00':'#ceddea00');
+    c.save();c.globalAlpha=fog?.51:snow?.23:.12;c.fillRect(0,85,720,250);c.restore();
+   }
+   c.save();
+   for(const [x,y,d,p] of drops){
+    const u=((x+810-t*(snow?14:38)*(1+d)+sin(t*2+p)*(snow?11:1))%810)-30;
+    const v=(y+t*(snow?31:238)*(.6+d))%380-10;
+    c.globalAlpha=.16+.62*d;
+    if(snow)dot(u,v,.45+1.85*d,'#fff');
+    else{c.strokeStyle='#e2f4ff';c.lineWidth=.4+.65*d;c.beginPath();c.moveTo(u,v);c.lineTo(u-2*d,v+5+9*d);c.stroke()}
+   }
+   c.restore();
+   c.save();
+   c.fillStyle=night?'#101b59':dusk?'#ff8b57':over?'#7295bf':'#ffc37f';
+   c.globalAlpha=night?.25:.085;c.fillRect(0,0,720,360);c.restore();
+   // Low-resolution bright pass and downsampled bloom for mobile WebViews.
+   glowMap.clearRect(0,0,144,72);glowMap.drawImage(canvas,0,0,144,72);
+   const img=glowMap.getImageData(0,0,144,72),q=img.data;
+   for(let j=0;j<q.length;j+=4)q[j+3]=255*clamp((q[j]*.25+q[j+1]*.65+q[j+2]*.1-172)/80);
+   glowMap.putImageData(img,0,0);
+   c.save();c.globalCompositeOperation='screen';c.globalAlpha=dark?.095:.043;
+   for(const [x,y] of [[0,0],[4,2],[-4,-2],[2,-4],[-2,4]])c.drawImage(glowMap.canvas,x,y,720,360);
+   c.restore();c.fillStyle=shade;c.fillRect(0,0,720,360);
    if(t>2.12){
     const glow=ease((t-2.12)/.65);
     c.save();if(takingOff)c.translate(-545,0);c.globalAlpha=glow;
@@ -526,7 +673,7 @@ function flightMatchesQuery(f,input){
    function tick(ms){
     if(!canvas.isConnected)return;
     const t=still?5.6:clamp((ms-start)/5600)*5.6;
-    if(ms-last>=32||t>=5.6){frame(t);last=ms}
+    if(ms-last>=(wet?39:32)||t>=5.6){frame(t);last=ms}
     if($('wish'))$('wish').style.opacity=ease((t-2.1)/.6);
     if(t<5.6)raf=requestAnimationFrame(tick);
    }
