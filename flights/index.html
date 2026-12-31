@@ -25,7 +25,7 @@ a{color:#573374;text-underline-offset:3px}.note a{color:inherit}#top{font-size:1
 @media(max-width:450px){.hero{width:20%;bottom:18px}.tabs svg{margin-right:3px;width:19px}.tabs span{font-size:12px}}
 @media(max-width:340px){.tabs svg{display:none}.meta span:first-child:before{display:none}.pick{gap:4px}.badge{overflow-wrap:anywhere}.meta button{padding-left:0}}
 #intl{width:100%;margin-top:9px;border-radius:10px;padding:11px 6px;font-size:14px;font-weight:600;background:#f2eff6;color:#4a2d67}#intl[aria-pressed=true]{background:#e2f3e8;color:#22583e} .guide{margin:12px 0;font-size:15px;line-height:1.4}.guide a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;margin-right:14px}.guide small{display:block;color:#61586e;margin:6px 0 10px;font-size:13px}.guide .go{display:flex;justify-content:center;background:#ffda50;border-radius:12px;color:#22192b;text-decoration:none;margin:0;padding:4px}.guide summary{cursor:pointer;padding:14px 8px;font-weight:600}.guide details{border-bottom:1px solid #ece6f3}.guide details[data-panel="39"]{margin-top:8px;background:#efe8fa;border-radius:12px;color:#452866}.place{padding:10px;border-radius:12px;overflow-wrap:anywhere}.guide .tier{margin:6px 0;background:#f5f2f8;border:0;border-radius:12px}.tier .place{border-top:1px solid #e6deee}.tier summary{color:#51336a}.follow{padding:12px 8px 0;color:#504360;font-size:14px}
-#wish{background:#16152d;color:#fff4e1;font-size:clamp(15px,4vw,21px);font-weight:700;text-align:center;padding:4px 10px 8px;opacity:0}.scene.arrival{padding:0;background:#281946}.arrival .line{padding:13px 15px 0}.arrival canvas{display:block;width:100%;height:auto}.arrival .line:last-child{padding:0 12px;background:#16152d;align-items:center;min-height:48px}.arrival .line p{text-align:left;color:#c1f3d9}#replay{color:#fff;font-size:13px;min-height:44px;white-space:nowrap}
+#wish{background:#16152d;color:#fff4e1;font-size:clamp(15px,4vw,21px);font-weight:700;text-align:center;padding:4px 10px 8px;opacity:0}.scene.arrival{padding:0;background:#281946}.arrival .line{padding:13px 15px 0}.arrival canvas{display:block;width:100%;height:auto}.arrival .line:last-child{padding:0 12px;background:#16152d;align-items:center;min-height:48px}.arrival .line p{text-align:left;color:#c1f3d9}
 .watch{border:1px solid #e1d8ec;padding:11px 12px;border-radius:12px;margin:12px 0;background:#faf8fc}.watch button,.watch-link{width:100%;display:flex;align-items:center;gap:10px;text-align:left;color:#442861;font-weight:650;min-height:44px;text-decoration:none;padding:0}.watch button[aria-pressed=true]{color:#22583e}.watch svg{width:23px;height:23px;flex:none}.watch button span:nth-child(2){flex:1}.watch small{display:block;color:#71657e;font-size:12px;line-height:1.35;margin-top:3px}.watch button:disabled{opacity:.55}.switch{width:42px;height:24px;border-radius:16px;background:#d9d2e3;position:relative;flex:none;transition:background .15s}.switch:after{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;background:white;border-radius:50%;box-shadow:0 1px 5px #0002;transition:transform .15s}.watch button[aria-pressed=true] .switch{background:#39765a}.watch button[aria-pressed=true] .switch:after{transform:translateX(18px)}
 .scene .port{flex:1;min-width:0}.scene .port .region-map{width:100%;max-width:112px;height:68px;display:block;margin:5px 0 0;overflow:hidden}.scene .port:last-child .region-map{margin-left:auto}.region-name{font-size:10px;display:block;color:#d4d8e6;line-height:1.2;min-height:12px;max-width:126px}.port:last-child .region-name{margin-left:auto}.port .local-clock{margin:5px 0 0;font-weight:700;font-size:17px;letter-spacing:.025em;color:#ffe4b9}.port .port-weather{font-size:13px;font-weight:600;line-height:1.15;color:#e3f5e9;margin-top:3px}
 .return-home{position:sticky;top:max(0px,env(safe-area-inset-top));z-index:20;margin:0 0 8px;padding:4px 0;background:#f6f4f9e8;backdrop-filter:blur(8px);border-radius:14px}.return-home a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 15px;border-radius:12px;background:#4a2d67;color:#fff;text-decoration:none;font-weight:650;font-size:15px;box-shadow:0 2px 6px #29143e22}.journey-title{font-size:15px;font-weight:700;color:#442861;margin:6px 0 9px}.guide .go{font-weight:750}.guide .place a{font-size:13px}.guide small a{min-height:0;display:inline;margin:0}</style></head>
@@ -324,8 +324,8 @@ function flightMatchesQuery(f,input){
   const label=f.dir==='a'?(expired?'Прилёт уточняется':stale?'Вылет подтверждён · прилёт уточняется':'Вылетел в Калининград'):'Вылетел из Храброво · прибытие уточняется';
   return {state:expired||stale||!recent?'pending':'air',label:label+(stale?' · на '+hm(f.officialObservedAt)+' КЛД':''),illustration:!expired&&recent,expired};
  }
- function timeCaption(f,e){return 'По времени · до прилёта ≈ '+e.remaining+' мин · схема, не GPS';}
- function conditionalCaption(f,view){return view.label+' · Условная анимация маршрута · положение не подтверждено (не GPS)';}
+ function timeCaption(f,e){return 'По времени · до прилёта ≈ '+e.remaining+' мин · Схема маршрута';}
+ function conditionalCaption(f,view){return view.label+' · Схема маршрута';}
  // A small perspective renderer. Coordinates use metres, X along the runway, Y up.
  // Scene time belongs to the runway, not the viewer's device.
  function runwayConditions(f,up,board,clock){
@@ -440,8 +440,10 @@ function flightMatchesQuery(f,input){
    return particleLayer&&particleLayer(ctx,t,count,snow,dark);
   }catch{particleLayer=null;return false}
  }
- const landings=new Map(),departures=new Map();
+ const landings=new Map(),departures=new Map();let runwayRaf=0;
+ function stopRunway(){if(runwayRaf){cancelAnimationFrame(runwayRaf);runwayRaf=0;}}
  function showLanding(){
+  stopRunway();
   const canvas=$('touchdown');
   if(!canvas)return;
   let c=canvas.getContext('2d');if(!c){canvas.hidden=true;return}
@@ -471,7 +473,7 @@ function flightMatchesQuery(f,input){
    }catch{mark=brand}
    return mark;
   }
-  const replay=$('replay'),takingOff=canvas.dataset.mode==='up',id=open+(takingOff?':up':':down');
+  const takingOff=canvas.dataset.mode==='up',id=open+(takingOff?':up':':down');
   const {sin,cos,PI,max,min}=Math,tau=2*PI;
   const clamp=x=>max(0,min(1,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
   const grad=(a,b,...colors)=>{
@@ -807,23 +809,20 @@ function flightMatchesQuery(f,input){
     c.restore();
    }
   }
-  let raf=0;
-  function play(repeat=false){
-   cancelAnimationFrame(raf);
-   if(repeat||!landings.has(id))landings.set(id,performance.now());
-   const start=landings.get(id),still=matchMedia('(prefers-reduced-motion: reduce)').matches&&!repeat;
-   let last=-100;
-   function tick(ms){
-    if(!canvas.isConnected)return;
-    const t=still?5.6:clamp((ms-start)/5600)*5.6;
-    if(ms-last>=(wet?39:32)||t>=5.6){frame(t);last=ms}
-    if($('wish'))$('wish').style.opacity=ease((t-2.1)/.6);
-    if(t<5.6)raf=requestAnimationFrame(tick);
-   }
-   tick(performance.now());
+  if(!landings.has(id))landings.set(id,performance.now());
+  const start=landings.get(id);
+  let last=-100,lastCycle=-1;
+  function tick(ms){
+   runwayRaf=0;
+   if(!canvas.isConnected||document.hidden)return;
+   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const elapsed=Math.max(0,ms-start),cycle=Math.floor(elapsed/6400);
+   const t=reduced?5.6:Math.min(5.6,(elapsed%6400)/1000);
+   if(ms-last>=(wet?39:32)||cycle!==lastCycle||reduced){frame(t);last=ms;lastCycle=cycle}
+   if($('wish'))$('wish').style.opacity=ease((t-2.1)/.6);
+   if(!reduced)runwayRaf=requestAnimationFrame(tick);
   }
-  replay.onclick=()=>play(true);
-  play();
+  tick(performance.now());
  }
  function scene(f){const view=flightPresentation(f);if(mode!=='live'&&!view.illustration)return '<div class="scene"><div class="line">'+plate(f.dir==='a'?f.portCode||f.iata:'KGD',f.dir==='a'?f.city:'Калининград')+plate(f.dir==='a'?'KGD':f.portCode||f.iata,f.dir==='a'?'Калининград':f.city)+'</div><p>Последняя проверка · '+hm(data.sourceChecked||data.checked)+' КЛД</p></div>';
   const otherCode=f.portCode||f.iata||'';
@@ -833,7 +832,7 @@ function flightMatchesQuery(f,input){
   const up=mode==='live'&&!f.officialStale&&!f.officialManual&&data?.sourceStale!==true&&f.dir==='d'&&f.state==='air'&&start&&now()>=start&&now()-start<300000;
   const wish=up?pick(f,sendoffs):landed&&f.dir==='a'?pick(f,greetings):'';
   const movie='<div class="scene arrival"><div class="line">'+(f.dir==='a'?other+local:local+other)+'</div><canvas id="touchdown" data-mode="'+(up?'up':'down')+'" width="720" height="360" aria-hidden="true"></canvas>'+
-   (wish?'<div id="wish">'+wish+'</div>':'')+'<div class="line"><p>'+esc(num(f.n))+' · '+esc(view.label)+'</p><button id="replay" aria-label="Повторить '+(up?'взлёт':'посадку')+'">↻ Повтор</button></div></div>';
+   (wish?'<div id="wish">'+wish+'</div>':'')+'<div class="line"><p>'+esc(num(f.n))+' · '+esc(view.label)+'</p></div></div>';
   if(landed)return movie;
   const live=data?.policy==='kgd-only'||view.expired?null:currentTrack(f);
   const path='M23 77 C79 -8 207 6 277 77';
@@ -841,7 +840,7 @@ function flightMatchesQuery(f,input){
   const marker=estimate||live&&Number.isFinite(live.progress);
   const illustrative=!marker&&view.illustration;
   const p=estimate?.progress??(Number.isFinite(live?.progress)?Math.min(1,Math.max(0,live.progress)):illustrative?.5:0);
-  const caption=estimate?timeCaption(f,estimate):live?'В полёте · до прибытия ≈ '+live.km+' км':illustrative?conditionalCaption(f,view):f.state==='air'||view.state==='pending'?view.label+(f.state==='air'&&!view.expired?' · ждём обновления':'')+' · положение не подтверждено':view.label;
+  const caption=estimate?timeCaption(f,estimate):live?'В полёте · до прибытия ≈ '+live.km+' км':illustrative?conditionalCaption(f,view):f.state==='air'||view.state==='pending'?view.label+(f.state==='air'&&!view.expired?' · ждём обновления':'')+' · Схема маршрута':view.label;
   const flying=!!(marker&&(live||estimate)),moving=flying||illustrative;
   const clouds='<path d="M-40 98V86Q-15 80 4 87Q21 77 43 90Q62 87 76 98Q100 93 114 101H-40ZM186 104Q209 89 223 94Q237 82 254 87Q272 75 292 84Q318 73 340 78V106Z"/>';
   return (up?movie+'<div class="scene sky">':'<div class="scene sky"><div class="line">'+(f.dir==='a'?other+local:local+other)+'</div>')+
@@ -931,12 +930,15 @@ function flightMatchesQuery(f,input){
   const view=flightPresentation(f);
   const line=(label,val)=>val?'<p><span>'+label+'</span>'+esc(val)+'</p>':'';
   const movement=f.dir==='a'?'Прилёт':'Вылет';
+  const official=f.source==='Храброво'&&data?.policy==='kgd-only';
+  const rowStamp=Number.isFinite(f.officialObservedAt)?f.officialObservedAt:0;
+  const report=f.remote?.report?.replace(/Актуальный статус не проверен\.?\s*/gu,'').trim();
   return '<div class="detail">'+scene(f)+watchCard(f)+guide(f)+'<div class="grid">'+
    line(movement+' по плану',dm(f.plan)+' · '+hm(f.plan))+line('Статус',view.label)+line('Фактический вылет',f.actual?hm(f.actual)+' КЛД':'')+line('Прибытие',f.arrivedAt?hm(f.arrivedAt)+' КЛД':'')+
    (f.expected?line('Расчётное время',dm(f.expected)+' · '+hm(f.expected)):'')+
    line('Стойки в Храброво',f.desk)+line('Выход в Храброво',f.gate)+line('Авиакомпания',f.company)+line('Тип самолёта',Object.hasOwn(types,f.aircraft)?types[f.aircraft][0]:'')+line('Аэропорт '+(f.dir==='a'?'вылета':'прилёта'),f.airport||f.city)+
    line('Другие номера рейса',f.aliases.map(num).join(', '))+'</div>'+
-   (f.remote&&!f.track&&f.remote.report.toLowerCase()!=='по расписанию'?'<div class="remote"><b>'+esc(f.remote.place)+'</b><br>'+esc(f.remote.report)+'<small>'+hm(f.remote.at)+' КЛД</small></div>':'');
+   (official?(rowStamp&&rowStamp!==data.sourceChecked?'<div class="remote"><b>Табло Храброво</b><small>'+dm(rowStamp)+' · '+hm(rowStamp)+' КЛД</small></div>':''):(f.remote&&!f.track&&report&&report.toLowerCase()!=='по расписанию'?'<div class="remote"><b>'+esc(f.remote.place)+'</b><br>'+esc(report)+'<small>'+hm(f.remote.at)+' КЛД</small></div>':''));
  }
  function row(f){
   const view=flightPresentation(f);
@@ -947,6 +949,7 @@ function flightMatchesQuery(f,input){
   return '<article id="'+esc(f.id)+'" class="'+(open===f.id?'open':'')+'"><button class="row" aria-expanded="'+(open===f.id)+'"><span class="time">'+t+extra+'</span><span><strong>'+esc(f.city)+'</strong><span class="sub">'+esc(desc)+'</span></span><span class="badge '+esc(view.state)+'">'+esc(view.label)+'</span><span aria-hidden="true" class="chev">›</span></button>'+(open===f.id?detail(f):'')+'</article>';
  }
  function render(jump=false){
+  stopRunway();
   const rawQuery=$('q').value,q=tidy(rawQuery),old=open&&$(open),before=old?old.getBoundingClientRect().top:NaN;
   const active=document.activeElement,focused=active?.closest?.('article')?.id,watchFocused=!!active?.dataset?.watch;
   renderedFreshness=visualFreshness();
@@ -1054,7 +1057,8 @@ function flightMatchesQuery(f,input){
   }
  }
  $('reload').onclick=()=>{refresh();if(watchAuth&&!watchPending)watchCall('get')};
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(data&&boardExpired(data,mode,now()))keepOrOffline();refresh();if(watchAuth&&!watchPending)watchCall('get')}else clearTimeout(scheduled)});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(data&&boardExpired(data,mode,now()))keepOrOffline();refresh();if(watchAuth&&!watchPending)watchCall('get');showLanding()}else{clearTimeout(scheduled);stopRunway()}});
+ window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',showLanding);
  window.addEventListener('online',refresh);window.addEventListener('offline',keepOrOffline);
  setInterval(()=>{clock();if(data&&boardExpired(data,mode,now()))keepOrOffline();else if(data&&open&&renderedFreshness!==visualFreshness())render()},5000);
  clock();try{const raw=JSON.parse($('board-reserve').textContent);applySelected(reserveBoard(raw,now()))}catch{};refresh();if(watchAuth)watchCall('get');

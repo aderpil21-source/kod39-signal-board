@@ -22,11 +22,11 @@ test('public unsigned VK exact notice URL opens only requested dated flight and 
  const target={...base,id:'a20261231-N4281',dir:'a',n:'N4281',city:'Санкт-Петербург',state:'pending',label:'Прилёт уточняется',plan:T-60000};
  const x=await h({live:raw(target),signed:false,flightId:target.id});
  assert.match(x.html(),/id="a20261231-N4281" class="open"/);assert.match(x.html(),/id="jetStatus"/);
- assert.match(x.html(),/положение не подтверждено/);assert.doesNotMatch(x.html(),/id="touchdown"|id="jet"|data-watch=/);
+ assert.match(x.html(),/Схема маршрута/);assert.doesNotMatch(x.html(),/id="touchdown"|id="jet"|data-watch=/);
  assert.deepEqual(x.actions,[]);
  const landed={...target,state:'landed',label:'Прибыл',arrivedAt:T+25000};
  x.setTime(T+30000);x.setLive(raw(landed,T+30000));await x.reload();
- assert.match(x.html(),/id="a20261231-N4281" class="open"/);assert.match(x.html(),/id="touchdown"/);assert.match(x.html(),/id="replay"/);
+ assert.match(x.html(),/id="a20261231-N4281" class="open"/);assert.match(x.html(),/id="touchdown"/);assert.doesNotMatch(x.html(),/id="replay"|↻ Повтор/);
  assert.deepEqual(x.actions,[]);
 });
 test('official timestamp and stale provenance survive direct and reserve public board sanitizer',async()=>{
@@ -55,14 +55,14 @@ test('intentional schedule cache in direct board respects due time; actual HTTP 
 const officialExtra={policy:'kgd-only',sourceChecked:T,sourceStale:false,sourceNextCheck:T+5*60000};
 const officialRow={...base,source:'Храброво',officialObservedAt:T,officialStale:false,officialManual:false,state:'air',label:'Вылетел',actual:T-25*60000,plan:T-35*60000};
 test('public Pages official departure without remote ETA: illustrative moving route, no fictitious trace or destination marker',async()=>{
- const x=await h({live:raw(officialRow,T,officialExtra),signed:false});assert.match(x.html(),/id="jetSchematic"/);assert.match(x.html(),/Вылетел из Храброво · прибытие уточняется/);assert.match(x.html(),/Условная анимация маршрута · положение не подтверждено \(не GPS\)/);
+ const x=await h({live:raw(officialRow,T,officialExtra),signed:false});assert.match(x.html(),/id="jetSchematic"/);assert.match(x.html(),/Вылетел из Храброво · прибытие уточняется/);assert.match(x.html(),/Схема маршрута/);
  assert.doesNotMatch(x.html(),/id="jet"|id="trail"|id="trace"|до прилёта ≈|id="touchdown"/);
  const jet=x.nodes.get('jetSchematic'),before=jet.attrs.transform;assert.ok(before);x.setTime(T+1000);
  const timer=[...x.timers.values()].findLast(t=>t.ms===40);assert.ok(timer);timer.f();assert.notEqual(jet.attrs.transform,before);assert.deepEqual(x.actions,[]);
  const stale=raw({...officialRow,officialObservedAt:T-10*60000,officialManual:true,officialStale:true},T-2*60000,{...officialExtra,sourceChecked:T-10*60000,sourceStale:true});
- const y=await h({live:Error('offline'),copy:stale,signed:false});assert.match(y.html(),/id="jetSchematic"/);assert.match(y.html(),/13:50 КЛД.*Условная анимация/);assert.doesNotMatch(y.html(),/id="jet"|id="trail"|id="touchdown"/);
+ const y=await h({live:Error('offline'),copy:stale,signed:false});assert.match(y.html(),/id="jetSchematic"/);assert.match(y.html(),/13:50 КЛД.*Схема маршрута/);assert.doesNotMatch(y.html(),/id="jet"|id="trail"|id="touchdown"/);
  const expiredCopy={...stale,checked:T-14*60000};
- const z=await h({live:Error('offline'),copy:expiredCopy,signed:false});assert.match(z.html(),/id="jetSchematic"/);assert.match(z.html(),/13:50 КЛД.*Условная анимация/);assert.doesNotMatch(z.html(),/id="jet"|id="trail"|id="touchdown"/);assert.deepEqual(z.actions,[]);
+ const z=await h({live:Error('offline'),copy:expiredCopy,signed:false});assert.match(z.html(),/id="jetSchematic"/);assert.match(z.html(),/13:50 КЛД.*Схема маршрута/);assert.doesNotMatch(z.html(),/id="jet"|id="trail"|id="touchdown"/);assert.deepEqual(z.actions,[]);
 });
 test('public Pages exact inbound arrival and expired arrival ETA never display a departing plane or invented touchdown',async()=>{
  const a={...officialRow,id:'a20261231-N4281',dir:'a',n:'N4281',city:'Санкт-Петербург',iata:'LED',actual:undefined,plan:T+12*60000};
@@ -71,4 +71,16 @@ test('public Pages exact inbound arrival and expired arrival ETA never display a
  const x=await h({live:raw(expired,T,officialExtra),flightId:a.id,signed:false});assert.match(x.html(),/Прилёт уточняется/);assert.match(x.html(),/id="jetStatus"/);assert.doesNotMatch(x.html(),/id="jetSchematic"|id="jet"|id="touchdown"/);
  const landed={...expired,state:'landed',label:'Вылетел',arrivedAt:T-5000};x.setTime(T+30000);x.setLive(raw(landed,T+30000,officialExtra));await x.reload();assert.match(x.html(),/Прибыл в 13:59/);assert.match(x.html(),/id="touchdown"/);assert.doesNotMatch(x.html(),/Вылетел|id="jetSchematic"|id="jet"/);
  const cancelled={...a,state:'cancel',label:'Отменён'};const c=await h({live:raw(cancelled,T,officialExtra),flightId:a.id,signed:false});assert.match(c.html(),/Отменён/);assert.doesNotMatch(c.html(),/id="touchdown"|id="jetSchematic"|id="jet"/);
+});
+
+test('public board hides legacy technical phrases, retains different row timestamp, and loops runway without Replay button',async()=>{
+ const row={...officialRow,officialObservedAt:T-12*60000,officialStale:true,officialManual:true,remote:{place:'Храброво',at:T-12*60000,report:'Последние сведения аэропорта от 31.12 13:48 КЛД. Актуальный статус не проверен.'}};
+ const x=await h({live:raw(row,T,officialExtra),signed:false});assert.match(x.html(),/Табло Храброво<\/b><small>31.12 · 13:48 КЛД/);
+ assert.doesNotMatch(x.html(),/Актуальный статус не проверен|Условная анимация маршрута|положение не подтверждено|не GPS|↻ Повтор/);
+ const body=js.slice(js.indexOf('  if(!landings.has(id))'),js.indexOf('\n }\n function scene(f)'));
+ let pending,seq=0,frames=[],reduced=false;
+ const canvas={isConnected:true},document={hidden:false},wish={style:{}};
+ vm.runInNewContext(body,{landings:new Map(),id:'test',performance:{now:()=>1000},matchMedia:()=>({matches:reduced}),canvas,document,wet:false,frame:t=>frames.push(t),runwayRaf:0,requestAnimationFrame:f=>{pending=f;return ++seq},$:(id)=>wish,ease:x=>x,Math});
+ assert.equal(frames[0],0);pending(6600);assert.equal(frames.at(-1),5.6);pending(7500);assert.ok(frames.at(-1)<.2);
+ document.hidden=true;let stop=pending;pending=null;stop(7600);assert.equal(pending,null);
 });
