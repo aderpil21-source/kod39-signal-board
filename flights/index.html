@@ -78,10 +78,11 @@ function boardExpired(data,mode,now=Date.now()){
   const day=t=>new Date(t+7200000).toISOString().slice(0,10);
   return now-data.checked>26*3600000||!data.rows.some(f=>day(f.plan)===day(now));
  }
- return now-data.checked>=(mode==='snapshot'?720000:90000);
+ return data.checked>now+1000||now-data.checked>=(mode==='snapshot'?720000:90000);
 }
 /** No cookies, no authorization, explicit timeout and independent fallback. */
 function reserveBoard(raw,stamp=Date.now()){
+ if(Number.isFinite(raw?.checked)&&raw.checked>stamp+1000)return {next:scheduleOnlyBoard(raw,stamp),mode:'schedule'};
  try{return {next:sanitizeBoard(raw,stamp),mode:'snapshot'}}catch{}
  return {next:scheduleOnlyBoard(raw,stamp),mode:'schedule'};
 }
@@ -246,11 +247,12 @@ function flightMatchesQuery(f,input){
   return matching.length>1?null:{enabled:matching.length===1,key:matching[0]||f.id};
  }
  function watchCard(f){
-  if(['landed','cancel'].includes(f.state))return '';
+  const terminal=['landed','cancel'].includes(f.state);
   const fallback=channel==='vk'?'https://vk.me/kod39media':'https://t.me/kod39_signal_bot?start=flights';
-  const identity=watchIdentity(f),ambiguous=watchReady&&!identity,enabled=identity?.enabled===true,busy=watchPending===identity?.key||watchPending===f.id;
+  const identity=watchIdentity(f),ambiguous=watchReady&&!identity,enabled=identity?.enabled===true,busy=watchLoading;
+  if(terminal&&(!watchAuth||watchReady&&!enabled&&!ambiguous))return '';
   const bell='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 6-3 9h18c0-3-3-3-3-9M10 21h4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  return '<section class="watch">'+(watchAuth&&watchReady&&(mode!=='schedule'||enabled||ambiguous)?'<button data-watch="'+esc(f.id)+'" '+(watchReady&&identity?'aria-pressed="'+enabled+'" ':'')+(!watchReady||ambiguous||busy?'disabled':'')+'>'+bell+'<span>'+(!watchReady?(watchError?'Подписка недоступна':'Проверяем подписку…'):ambiguous?'Подписка требует уточнения':busy?'Сохраняем…':enabled?'Оповещение включено':'Оповестить о приземлении')+'</span><span class="switch" aria-hidden="true"></span></button>':'<a class="watch-link" href="'+fallback+'" rel="noreferrer">'+bell+' Оповестить о приземлении в «Сигнале»</a>')+
+  return '<section class="watch">'+(watchAuth&&watchReady&&(enabled||ambiguous||!terminal&&mode==='live')?'<button data-watch="'+esc(f.id)+'" '+(watchReady&&identity?'aria-pressed="'+enabled+'" ':'')+(busy?'aria-busy="true" ':'')+(!watchReady||ambiguous||busy?'disabled':'')+'>'+bell+'<span>'+(!watchReady?(watchError?'Подписка недоступна':'Проверяем подписку…'):ambiguous?'Подписка требует уточнения':busy?(watchPending?'Сохраняем…':'Проверяем подписку…'):enabled?'Оповещение включено':'Оповестить о приземлении')+'</span><span class="switch" aria-hidden="true"></span></button>':'<a class="watch-link" href="'+fallback+'" rel="noreferrer">'+bell+' '+(terminal?'Проверить подписку в чате':'Оповестить о приземлении в «Сигнале»')+'</a>')+
    '<small aria-live="polite">'+(ambiguous?'Номера рейсов совпадают. <a href="'+fallback+'" rel="noreferrer">Проверьте «Мои рейсы» в чате</a>':watchError?esc(watchError)+' <a href="'+fallback+'" rel="noreferrer">Открыть чат</a>':enabled?'Сообщение придёт в чат «Сигнала», даже если табло закрыто. Нажмите, чтобы выключить.':'Откройте чат, выберите «Храброво» → нужный рейс и подтвердите оповещение. Оно не включается автоматически.')+'</small></section>';
  }
  async function watchCall(action,flight){
@@ -258,11 +260,12 @@ function flightMatchesQuery(f,input){
   watchLoading=true;
   if(action!=='get')watchPending=flight;
   watchError='';if(data)render();
-  const watchController=new AbortController(),watchTimer=setTimeout(()=>watchController.abort(),12000);
+  const watchController=new AbortController();let watchTimer;
+  const deadline=new Promise((_,reject)=>{watchTimer=setTimeout(()=>{watchController.abort();reject(Error('watch timeout'))},12000)});
   try{
-   const res=await fetch('https://kod39-signal-vk.aderpil21.workers.dev/flights/watch',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',body:JSON.stringify({auth,action,flight}),signal:watchController.signal});
-   const answer=await res.json();
-   const valid=Array.isArray(answer?.watches)&&answer.watches.length<=4&&answer.watches.every(k=>typeof k==='string'&&/^[ad]\d{8}-[A-Z0-9]{3,8}$/.test(k));
+   const {res,answer}=await Promise.race([deadline,(async()=>{const res=await fetch('https://kod39-signal-vk.aderpil21.workers.dev/flights/watch',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',body:JSON.stringify({auth,action,flight}),signal:watchController.signal});
+   return {res,answer:await res.json()}})()]);
+   const valid=Array.isArray(answer?.watches)&&answer.watches.length<=4&&new Set(answer.watches).size===answer.watches.length&&answer.watches.every(k=>typeof k==='string'&&/^[ad]\d{8}-[A-Z0-9]{3,8}$/.test(k));
    if(valid)watches=new Set(answer.watches);
    watchReady=valid&&(res.ok||res.status===409);
    if(res.ok&&!valid)watchError='Не удалось подтвердить состояние подписки. Обновите табло или откройте чат.';
@@ -271,9 +274,13 @@ function flightMatchesQuery(f,input){
   finally{clearTimeout(watchTimer);watchPending='';watchLoading=false;if(data)render();}
  }
 
+ const currentWeather=w=>w&&Number.isFinite(w.temp)&&Number.isFinite(w.at)&&now()-w.at>=-120000&&now()-w.at<=7200000;
+ const currentTrack=f=>f?.state==='air'&&Number.isFinite(f.track?.at)&&now()-f.track.at>=0&&now()-f.track.at<90000?f.track:null;
+ let renderedFreshness='';
+ function visualFreshness(){const f=data?.rows.find(x=>x.id===open);if(!f)return '';return JSON.stringify([f.id,...['KGD',f.portCode||f.iata].map(k=>Boolean(currentWeather(data.weather?.[data.ports?.[k]?.[4]]))),Boolean(mode==='live'&&currentTrack(f))]);}
  const plate=(short,place)=>{
   const port=data?.ports?.[short],region=port&&data?.regions?.[port[0]],zone=port?.[3],weather=port?.[4]&&data?.weather?.[port[4]];
-  const showWeather=weather&&Number.isFinite(weather.temp)&&now()-weather.at>=-120000&&now()-weather.at<=7200000;
+  const showWeather=currentWeather(weather);
   const dot=region&&Number.isFinite(port[1])&&Number.isFinite(port[2])?'<circle cx="'+port[1]+'" cy="'+port[2]+'" r="7" fill="#ffd49c" opacity=".22"/><circle cx="'+port[1]+'" cy="'+port[2]+'" r="3.3" fill="#ffe2b7" stroke="#38244f" stroke-width="1"/>':'';
   const map=region?'<svg class="region-map" viewBox="0 0 120 84" role="img" aria-label="'+esc(region[0])+(dot?' · '+esc(short):'')+'"><path d="'+esc(region[1])+'" fill="#a5d6c3" fill-opacity=".29" stroke="#bcead9" stroke-width="1.25" fill-rule="evenodd" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>'+dot+'</svg><small class="region-name">'+esc(region[0])+'</small>':'';
   const t=zone?'<span class="local-clock" data-zone="'+esc(zone)+'" aria-label="Местное время">'+esc(zoned(zone))+'</span>':'';
@@ -451,7 +458,7 @@ function flightMatchesQuery(f,input){
   const movie='<div class="scene arrival"><div class="line">'+(f.dir==='a'?other+local:local+other)+'</div><canvas id="touchdown" data-mode="'+(up?'up':'down')+'" width="720" height="360" aria-hidden="true"></canvas>'+
    (wish?'<div id="wish">'+wish+'</div>':'')+'<div class="line"><p>'+esc(num(f.n))+' · '+esc(f.label)+'</p><button id="replay" aria-label="Повторить '+(up?'взлёт':'посадку')+'">↻ Повтор</button></div></div>';
   if(landed)return movie;
-  const live=f.state==='air'&&Number.isFinite(f.track?.at)&&now()-f.track.at>=0&&now()-f.track.at<90000?f.track:null;
+  const live=currentTrack(f);
   const path='M23 70 Q150 -35 277 70';
   const estimate=timed(f);
   const p=estimate?.progress??(Number.isFinite(live?.progress)?Math.min(1,Math.max(0,live.progress)):(landed?1:0));
@@ -521,13 +528,14 @@ function flightMatchesQuery(f,input){
  }
  function render(jump=false){
   const rawQuery=$('q').value,q=tidy(rawQuery),old=open&&$(open),before=old?old.getBoundingClientRect().top:NaN;
-  const focused=document.activeElement?.closest('article')?.id;
+  const active=document.activeElement,focused=active?.closest?.('article')?.id,watchFocused=!!active?.dataset?.watch;
+  renderedFreshness=visualFreshness();
   const list=(data?.rows||[]).filter(f=>!foreign||f.international).filter(f=>!q||flightMatchesQuery(f,rawQuery));
   for(const d of ['a','d']){
    $(d).setAttribute('aria-pressed',String(d===dir));
    $(d+'n').textContent=data?' · '+list.filter(f=>f.dir===d).length:'';
   }
-  if(!data){$('rows').innerHTML='<div class="empty">'+(failed?'Нет связи с табло. Пробуем снова…':'Загружаем рейсы…')+'</div>';$('pick').hidden=true;return}
+  if(!data){$('rows').innerHTML='<div class="empty">'+(failed?'Нет связи с табло. Пробуем снова…':'Загружаем рейсы…')+(failed?'<br><a class="watch-link" href="https://vk.me/kod39media" rel="noreferrer">Откройте «Мои рейсы» в чате, чтобы проверить или отключить оповещения</a>':'')+'</div>';$('pick').hidden=true;return}
   $('pick').hidden=false;
   const group=list.filter(f=>f.dir===dir);
   let rows=group;
@@ -544,7 +552,7 @@ function flightMatchesQuery(f,input){
   for(const el of document.querySelectorAll('details[data-panel]'))el.open=panels.includes(el.dataset.panel);
   showLanding();animateTrack();
   if($('swap'))$('swap').onclick=()=>select(dir==='a'?'d':'a');
-  if(focused)$(focused)?.querySelector('button').focus({preventScroll:true});
+  if(focused){const article=$(focused),toggle=watchFocused?article?.querySelector('button[data-watch]'):null,target=toggle&&!toggle.disabled?toggle:article?.querySelector('button.row');target?.focus({preventScroll:true});}
   if(open&&$(open)){
    if(jump)$(open).scrollIntoView({block:'start'});
    else if(Number.isFinite(before))window.scrollBy(0,$(open).getBoundingClientRect().top-before);
@@ -567,7 +575,7 @@ function flightMatchesQuery(f,input){
  $('top').onclick=()=>window.scrollTo(0,0);
  $('rows').onclick=e=>{
   const btn=e.target.closest('button[data-watch]');
-  if(btn){const f=data?.rows.find(x=>x.id===btn.dataset.watch),identity=f&&watchIdentity(f);if(identity&&watchReady&&!watchPending&&(mode!=='schedule'||identity.enabled))watchCall(identity.enabled?'off':'on',identity.key);return}
+  if(btn){const f=data?.rows.find(x=>x.id===btn.dataset.watch),identity=f&&watchIdentity(f);if(identity&&watchReady&&!watchLoading&&(identity.enabled||mode==='live'&&!['landed','cancel'].includes(f.state)))watchCall(identity.enabled?'off':'on',identity.key);return}
   const entry=e.target.closest('button.row')?.parentElement;if(!entry)return;
   const id=entry.id;open=open===id?'':id;render(!!open);
   if(!open)$(id)?.querySelector('button').focus({preventScroll:true});
@@ -615,7 +623,7 @@ function flightMatchesQuery(f,input){
  $('reload').onclick=()=>{refresh();if(watchAuth&&!watchPending)watchCall('get')};
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(data&&boardExpired(data,mode,now()))keepOrOffline();refresh();if(watchAuth&&!watchPending)watchCall('get')}else clearTimeout(scheduled)});
  window.addEventListener('online',refresh);window.addEventListener('offline',keepOrOffline);
- setInterval(()=>{clock();if(data&&boardExpired(data,mode,now()))keepOrOffline()},5000);
+ setInterval(()=>{clock();if(data&&boardExpired(data,mode,now()))keepOrOffline();else if(data&&open&&renderedFreshness!==visualFreshness())render()},5000);
  clock();try{const raw=JSON.parse($('board-reserve').textContent);applySelected(reserveBoard(raw,now()))}catch{};refresh();if(watchAuth)watchCall('get');
 })("M22 0 Q21 -3 13 -3 L6 -3 -5 -18 -9 -18 -5 -3 -15 -2 -19 -8 -22 -8 -20 0 -22 8 -19 8 -15 2 -5 3 -9 18 -5 18 6 3 13 3 Q21 3 22 0Z","vk",(function schematicProgress(f,now,previous=0){
  if(!f||f.state!=='air')return null;

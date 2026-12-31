@@ -38,10 +38,11 @@ export function boardExpired(data,mode,now=Date.now()){
   const day=t=>new Date(t+7200000).toISOString().slice(0,10);
   return now-data.checked>26*3600000||!data.rows.some(f=>day(f.plan)===day(now));
  }
- return now-data.checked>=(mode==='snapshot'?720000:90000);
+ return data.checked>now+1000||now-data.checked>=(mode==='snapshot'?720000:90000);
 }
 /** No cookies, no authorization, explicit timeout and independent fallback. */
 export function reserveBoard(raw,stamp=Date.now()){
+ if(Number.isFinite(raw?.checked)&&raw.checked>stamp+1000)return {next:scheduleOnlyBoard(raw,stamp),mode:'schedule'};
  try{return {next:sanitizeBoard(raw,stamp),mode:'snapshot'}}catch{}
  return {next:scheduleOnlyBoard(raw,stamp),mode:'schedule'};
 }

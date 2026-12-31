@@ -28,3 +28,4 @@ test('reserve renderer rejects invalid checked timestamp and omits invalid fligh
  assert.equal(copy.rows.length,1);assert.equal(copy.rows[0].city,literal);assert(!JSON.stringify(copy).includes('fake-private'));
  assert.throws(()=>renderReserve(template,{...fixture,checked:1e20}),/Missing public snapshot/);
 });
+test('future-dated copy never claims fresh regional status',()=>{let x=executeAt(checked-30000);assert.equal(x.get('status').dataset.mode,'schedule');assert.equal(x.get('arrival-list').children[0].children[1].children[0].textContent,'Только расписание');x=executeAt(checked-120001);assert.equal(x.get('status').dataset.mode,'unavailable')});
