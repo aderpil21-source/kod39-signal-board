@@ -224,14 +224,34 @@ function flightMatchesQuery(f,input){
  
  let watches=new Set(),watchReady=false,watchError='',watchPending='',watchLoading=false;
  const watchAuth=!!auth;
- function activeWatch(f){return watches.has(f.id)||[...watches].some(k=>k.split('-')[0]===f.id.split('-')[0]&&[f.n,...f.aliases].includes(k.split('-')[1]))}
+ // Mirror backend dated exact-first identity. Use the server-issued ID for
+ // cancellation, never guess which of two same-day codeshare rows is watched.
+ function watchIdentity(f){
+  const rows=data?.rows||[];
+  if(rows.filter(r=>r.id===f.id).length!==1)return null;
+  const matching=[];
+  for(const key of watches){
+   const exact=rows.filter(r=>r.id===key);
+   if(exact.length){
+    if(exact.length>1&&exact.some(r=>r.id===f.id))return null;
+    if(exact.length===1&&exact[0].id===f.id)matching.push(key);
+    continue;
+   }
+   const aliases=rows.filter(r=>r.id.split('-')[0]===key.split('-')[0]&&Array.isArray(r.aliases)&&r.aliases.includes(key.split('-')[1]));
+   if(aliases.some(r=>r.id===f.id)){
+    if(aliases.length!==1)return null;
+    matching.push(key);
+   }
+  }
+  return matching.length>1?null:{enabled:matching.length===1,key:matching[0]||f.id};
+ }
  function watchCard(f){
   if(['landed','cancel'].includes(f.state))return '';
   const fallback=channel==='vk'?'https://vk.me/kod39media':'https://t.me/kod39_signal_bot?start=flights';
-  const enabled=activeWatch(f),busy=watchPending===f.id;
+  const identity=watchIdentity(f),ambiguous=watchReady&&!identity,enabled=identity?.enabled===true,busy=watchPending===identity?.key||watchPending===f.id;
   const bell='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 6-3 9h18c0-3-3-3-3-9M10 21h4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  return '<section class="watch">'+(watchAuth&&watchReady&&(mode!=='schedule'||enabled)?'<button data-watch="'+esc(f.id)+'" aria-pressed="'+enabled+'" '+(!watchReady||busy?'disabled':'')+'>'+bell+'<span>'+(!watchReady?(watchError?'Подписка недоступна':'Проверяем подписку…'):busy?'Сохраняем…':enabled?'Оповещение включено':'Оповестить о приземлении')+'</span><span class="switch" aria-hidden="true"></span></button>':'<a class="watch-link" href="'+fallback+'" rel="noreferrer">'+bell+' Оповестить о приземлении в «Сигнале»</a>')+
-   '<small aria-live="polite">'+(watchError?esc(watchError)+' <a href="'+fallback+'" rel="noreferrer">Открыть чат</a>':enabled?'Сообщение придёт в чат «Сигнала», даже если табло закрыто. Нажмите, чтобы выключить.':'Откройте чат, выберите «Храброво» → нужный рейс и подтвердите оповещение. Оно не включается автоматически.')+'</small></section>';
+  return '<section class="watch">'+(watchAuth&&watchReady&&(mode!=='schedule'||enabled||ambiguous)?'<button data-watch="'+esc(f.id)+'" '+(watchReady&&identity?'aria-pressed="'+enabled+'" ':'')+(!watchReady||ambiguous||busy?'disabled':'')+'>'+bell+'<span>'+(!watchReady?(watchError?'Подписка недоступна':'Проверяем подписку…'):ambiguous?'Подписка требует уточнения':busy?'Сохраняем…':enabled?'Оповещение включено':'Оповестить о приземлении')+'</span><span class="switch" aria-hidden="true"></span></button>':'<a class="watch-link" href="'+fallback+'" rel="noreferrer">'+bell+' Оповестить о приземлении в «Сигнале»</a>')+
+   '<small aria-live="polite">'+(ambiguous?'Номера рейсов совпадают. <a href="'+fallback+'" rel="noreferrer">Проверьте «Мои рейсы» в чате</a>':watchError?esc(watchError)+' <a href="'+fallback+'" rel="noreferrer">Открыть чат</a>':enabled?'Сообщение придёт в чат «Сигнала», даже если табло закрыто. Нажмите, чтобы выключить.':'Откройте чат, выберите «Храброво» → нужный рейс и подтвердите оповещение. Оно не включается автоматически.')+'</small></section>';
  }
  async function watchCall(action,flight){
   if(!watchAuth||watchLoading)return;
@@ -547,7 +567,7 @@ function flightMatchesQuery(f,input){
  $('top').onclick=()=>window.scrollTo(0,0);
  $('rows').onclick=e=>{
   const btn=e.target.closest('button[data-watch]');
-  if(btn){const f=data?.rows.find(x=>x.id===btn.dataset.watch);if(f&&watchReady&&!watchPending)watchCall(activeWatch(f)?'off':'on',f.id);return}
+  if(btn){const f=data?.rows.find(x=>x.id===btn.dataset.watch),identity=f&&watchIdentity(f);if(identity&&watchReady&&!watchPending&&(mode!=='schedule'||identity.enabled))watchCall(identity.enabled?'off':'on',identity.key);return}
   const entry=e.target.closest('button.row')?.parentElement;if(!entry)return;
   const id=entry.id;open=open===id?'':id;render(!!open);
   if(!open)$(id)?.querySelector('button').focus({preventScroll:true});
