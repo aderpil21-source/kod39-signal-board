@@ -1,4 +1,4 @@
-import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {Script} from 'node:vm';
 import assert from 'node:assert/strict';
@@ -18,6 +18,7 @@ const hash=createHash('sha256').update(js).digest('base64');
 await mkdir('dist/flights',{recursive:true});
 await writeFile('dist/.nojekyll','');
 await writeFile('dist/index.html',await readFile('index.html'));
+for(const file of ['robots.txt','sitemap.xml']) await copyFile(file,'dist/'+file);
 const marker='<div id="board-reserve" hidden></div>';
 if(!html.includes(marker))throw Error('Missing inline fallback');
 const escaped=JSON.stringify(snap).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
