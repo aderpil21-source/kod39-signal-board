@@ -26,10 +26,10 @@ const local=t=>new Date(t+7200000).toISOString(),day=local(snap.checked).slice(0
 const staticRows=['d','a'].map(dir=>'<section aria-label="'+(dir==='d'?'Вылеты':'Прилёты')+'"><h2 style="margin:12px 0">'+(dir==='d'?'Вылеты':'Прилёты')+'</h2>'+snap.rows.filter(f=>f.dir===dir&&local(f.plan).slice(0,10)===day).map(f=>'<article style="padding:12px;margin:6px 0"><div class="row"><span class="time">'+ent(local(f.plan).slice(11,16))+'</span><span><strong>'+ent(f.city)+'</strong><span class="sub">'+ent(f.n)+' · '+ent(f.company)+'</span></span><span class="badge plan">Только расписание</span></div></article>').join('')+'</section>').join('');
 const placeholder='<div id="rows"><noscript>Для обновления табло включите JavaScript или откройте сайт Храброво</noscript></div>';
 if(!html.includes(placeholder))throw Error('Missing static schedule placeholder');
-const ready=html.replace('KOD39_SCRIPT_HASH',hash)
- .replace(marker,'<div id="board-reserve" hidden>'+escaped+'</div>')
- .replace(placeholder,'<div id="rows"><p class="note">Расписание на '+day.slice(8,10)+'.'+day.slice(5,7)+'.'+day.slice(0,4)+'. Копия проверена '+stamp+'. Актуальный статус уточняйте в аэропорту.</p>'+staticRows+'</div>')
- .replace('role="status">Запрашиваем данные</span>','role="status">Только расписание · '+stamp+'</span>');
+const ready=html.replace('KOD39_SCRIPT_HASH',()=>hash)
+ .replace(marker,()=>'<div id="board-reserve" hidden>'+escaped+'</div>')
+ .replace(placeholder,()=>'<div id="rows"><p class="note">Расписание на '+day.slice(8,10)+'.'+day.slice(5,7)+'.'+day.slice(0,4)+'. Копия проверена '+stamp+'. Актуальный статус уточняйте в аэропорту.</p>'+staticRows+'</div>')
+ .replace('role="status">Запрашиваем данные</span>',()=> 'role="status">Только расписание · '+stamp+'</span>');
 assert(ready.includes('Расписание на '));
 await writeFile('dist/flights/index.html',ready);
 console.log('INLINE_RESERVE_EMBEDDED',snap.rows.length);

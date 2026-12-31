@@ -4,8 +4,9 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 const escJson=v=>JSON.stringify(v).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
 /** Accept only the already-sanitized public board. Strict projection of the few required timetable fields. */
 export function renderReserve(template,snap){
- if(!Number.isFinite(snap?.checked)||!Array.isArray(snap?.rows))throw Error('Missing public snapshot');
- const clean={checked:snap.checked,rows:snap.rows.slice(0,600).filter(f=>f&&['a','d'].includes(f.dir)&&Number.isFinite(f.plan)).map(f=>({dir:f.dir,plan:f.plan,n:String(f.n||'').slice(0,24),city:String(f.city||'').slice(0,100),label:String(f.label||'').slice(0,100)}))};
+ const DATE_MAX=8.64e15-7200000,HORIZON=72*3600000;
+ if(!Number.isFinite(snap?.checked)||snap.checked<=0||snap.checked>DATE_MAX||!Array.isArray(snap?.rows))throw Error('Missing public snapshot');
+ const clean={checked:snap.checked,rows:snap.rows.slice(0,600).filter(f=>f&&['a','d'].includes(f.dir)&&Number.isFinite(f.plan)&&f.plan>0&&f.plan<=DATE_MAX&&Math.abs(f.plan-snap.checked)<=HORIZON).map(f=>({dir:f.dir,plan:f.plan,n:String(f.n||'').slice(0,24),city:String(f.city||'').slice(0,100),label:String(f.label||'').slice(0,100)}))};
  const script=template.match(/<script>\n([\s\S]*?)<\/script>/)?.[1];if(!script)throw Error('Missing reserve script');
  // CSP hashes must include the initial newline as it appears in the HTML text node.
  const actual='\n'+script;new Script(actual);

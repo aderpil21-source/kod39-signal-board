@@ -2,22 +2,24 @@
 /** Public only. Explicit nested allowlists, never copy an upstream object wholesale. */
 export function sanitizeBoard(input, now = Date.now()) {
  const MAX=12*60_000, text=(v,n=180)=>typeof v==='string'?v.slice(0,n):'';
- const time=v=>Number.isFinite(v)&&v>0?v:undefined;
+ // Board contains current/near-future flights; reject invalid JS dates and wildly out-of-window values.
+ const DATE_MAX=8.64e15-7200000,HORIZON=72*3600000;
+ const time=v=>Number.isFinite(v)&&v>0&&v<=DATE_MAX&&Number.isFinite(input?.checked)&&Math.abs(v-input.checked)<=HORIZON?v:undefined;
  const num=v=>Number.isFinite(v)?v:undefined;
  const fields=(o,keys,conv)=>Object.fromEntries(keys.map(k=>[k,conv(o?.[k])]).filter(([,v])=>v!==undefined&&v!==''));
- if(!input||!Array.isArray(input.rows)||!Number.isFinite(input.checked)||input.checked>now+120_000||now-input.checked>MAX)throw Error('expired board');
- const rows=input.rows.slice(0,600).filter(f=>f&&/^[ad]\d{8}-[A-Z0-9]{3,8}$/.test(f.id)&&['a','d'].includes(f.dir)&&Number.isFinite(f.plan)&&typeof f.n==='string'&&typeof f.label==='string'&&typeof f.city==='string').map(f=>{
+ if(!input||!Array.isArray(input.rows)||!Number.isFinite(input.checked)||input.checked<=0||input.checked>DATE_MAX||input.checked>now+120_000||now-input.checked>MAX)throw Error('expired board');
+ const rows=input.rows.slice(0,600).filter(f=>f&&/^[ad]\d{8}-[A-Z0-9]{3,8}$/.test(f.id)&&['a','d'].includes(f.dir)&&time(f.plan)!==undefined&&typeof f.n==='string'&&typeof f.label==='string'&&typeof f.city==='string').map(f=>{
   const row={...fields(f,['id','dir','n','city','airport','country','company','gate','desk','iata','portCode','state','label'],text),...fields(f,['plan','expected','actual','arrivedAt'],time),international:f.international===true,aliases:(Array.isArray(f.aliases)?f.aliases:[]).slice(0,20).map(v=>text(v,18))};
-  if(f.remote&&typeof f.remote.report==='string'&&Number.isFinite(f.remote.at))row.remote={...fields(f.remote,['place','report'],text),...fields(f.remote,['schedule','actual','at'],time)};
+  if(f.remote&&typeof f.remote.report==='string'&&time(f.remote.at)!==undefined)row.remote={...fields(f.remote,['place','report'],text),...fields(f.remote,['schedule','actual','at'],time)};
   if(f.leg)row.leg=fields(f.leg,['start','end','at'],time);
-  if(f.track&&Number.isFinite(f.track.at))row.track=fields(f.track,['at','progress','km'],num);
+  if(f.track&&time(f.track.at)!==undefined)row.track=fields(f.track,['at','progress','km'],num);
   return row;
  });
  if(!rows.length)throw Error('empty board');
  const entries=o=>Object.entries(o&&typeof o==='object'?o:{}).slice(0,500);
  const ports=Object.fromEntries(entries(input.ports).filter(([k,v])=>/^[A-Z]{3,4}$/.test(k)&&Array.isArray(v)&&typeof v[0]==='string').map(([k,v])=>[k,[text(v[0],100),num(v[1])??null,num(v[2])??null,text(v[3],100),text(v[4],12)]]));
  const regions=Object.fromEntries(entries(input.regions).filter(([k,v])=>/^[\w.-]{1,80}$/.test(k)&&Array.isArray(v)&&typeof v[1]==='string'&&/^[\d\s.,+\-eEMmLlHhVvCcSsQqTtAaZz]+$/.test(v[1])).map(([k,v])=>[k,[text(v[0],160),text(v[1],40000)]]));
- const weather=Object.fromEntries(entries(input.weather).filter(([k,v])=>/^[A-Z]{4}$/.test(k)&&Number.isFinite(v?.temp)&&Number.isFinite(v?.at)).map(([k,v])=>[k,{temp:v.temp,at:v.at,description:text(v.description,100)}]));
+ const weather=Object.fromEntries(entries(input.weather).filter(([k,v])=>/^[A-Z]{4}$/.test(k)&&Number.isFinite(v?.temp)&&time(v?.at)!==undefined).map(([k,v])=>[k,{temp:v.temp,at:v.at,description:text(v.description,100)}]));
  return {checked:input.checked,rows,ports,regions,weather};
 }
 /** Current local-day timetable only if the reserve snapshot lost freshness. Never preserve dynamic status. */

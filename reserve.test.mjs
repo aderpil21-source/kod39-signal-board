@@ -19,3 +19,12 @@ function executeAt(now,board=sample){
 }
 test('client freshness and expiration, including loaded tab aging',()=>{let x=executeAt(checked+60_000);assert.equal(x.get('status').dataset.mode,'fresh');assert.equal(x.get('arrivals').hidden,false);assert.equal(x.get('arrival-list').children[0].children[1].children[0].textContent,'<b>Посадка</b>');x.tick(checked+720_000);assert.equal(x.get('status').dataset.mode,'schedule');assert.equal(x.get('arrival-list').children[0].children[1].children[0].textContent,'Только расписание');x.tick(checked+27*3600000);assert.equal(x.get('status').dataset.mode,'unavailable');assert.equal(x.get('arrival-list').children.length,0);assert.equal(x.get('arrivals').hidden,true)});
 test('client future timestamp/current local day checks',()=>{let x=executeAt(checked-120001);assert.equal(x.get('status').dataset.mode,'unavailable');x=executeAt(checked+11*3600000);assert.equal(x.get('status').dataset.mode,'unavailable');assert.equal(x.get('arrivals').hidden,true)});
+
+test('reserve renderer rejects invalid checked timestamp and omits invalid flight timestamps, preserves literal dollar strings',()=>{
+ const literal="A$&B$'C$"+String.fromCharCode(96)+"D$$E";
+ const flight={dir:'a',n:'T1',city:literal,label:'План',token:'fake-private'};
+ const fixture={checked,rows:[{...flight,plan:checked+48*3600000},{...flight,plan:1e20},{...flight,plan:-1},{...flight,plan:checked+73*3600000}]};
+ const result=renderReserve(template,fixture),copy=JSON.parse(result.match(/<script type="application\/json" id="flight-copy">([\s\S]*?)<\/script>/)[1]);
+ assert.equal(copy.rows.length,1);assert.equal(copy.rows[0].city,literal);assert(!JSON.stringify(copy).includes('fake-private'));
+ assert.throws(()=>renderReserve(template,{...fixture,checked:1e20}),/Missing public snapshot/);
+});
