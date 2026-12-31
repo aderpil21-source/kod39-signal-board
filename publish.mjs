@@ -16,6 +16,15 @@ new Script(js); // syntax verification of shipped client
 if(!js.includes("location.origin==='https://signal.kod39media.ru'")||!js.includes("history.replaceState")||!js.includes("credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'")||!js.includes('watchAuth&&watchReady'))throw Error('Missing branded auth boundary');
 const hash=createHash('sha256').update(js).digest('base64');
 await mkdir('dist/flights',{recursive:true});
+// Fixed, small silent MP4 assets used by verified Telegram flight notices.
+await mkdir('dist/flights/notice-v1',{recursive:true});
+for(const name of ['boarding','cancel','delay','departure','landing']){
+ const file='flights/notice-v1/'+name+'.mp4';
+ const bytes=await readFile(file);
+ if(bytes.length<10000||bytes.length>100000||bytes.toString('ascii',4,8)!=='ftyp')throw Error('Invalid notification animation '+name);
+ await copyFile(file,'dist/'+file);
+}
+console.log('FLIGHT_NOTICE_ANIMATIONS_COPIED',5);
 await writeFile('dist/.nojekyll','');
 await writeFile('dist/index.html',await readFile('index.html'));
 for(const file of ['robots.txt','sitemap.xml']) await copyFile(file,'dist/'+file);
