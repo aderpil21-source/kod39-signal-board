@@ -9,7 +9,7 @@ export function sanitizeBoard(input, now = Date.now()) {
  const fields=(o,keys,conv)=>Object.fromEntries(keys.map(k=>[k,conv(o?.[k])]).filter(([,v])=>v!==undefined&&v!==''));
  if(!input||!Array.isArray(input.rows)||!Number.isFinite(input.checked)||input.checked<=0||input.checked>DATE_MAX||input.checked>now+120_000||now-input.checked>MAX)throw Error('expired board');
  const rows=input.rows.slice(0,600).filter(f=>f&&/^[ad]\d{8}-[A-Z0-9]{3,8}$/.test(f.id)&&['a','d'].includes(f.dir)&&time(f.plan)!==undefined&&typeof f.n==='string'&&typeof f.label==='string'&&typeof f.city==='string').map(f=>{
-  const row={...fields(f,['id','dir','n','city','airport','country','company','aircraft','operator','gate','desk','iata','portCode','state','label'],text),...fields(f,['plan','expected','actual','arrivedAt'],time),international:f.international===true,aliases:(Array.isArray(f.aliases)?f.aliases:[]).slice(0,20).map(v=>text(v,18))};
+  const row={...fields(f,['id','dir','n','city','airport','country','company','aircraft','operator','gate','desk','iata','portCode','state','label'],text),...fields(f,['plan','expected','actual','arrivedAt','officialObservedAt'],time),...(input.policy==='kgd-only'?{officialStale:f.officialStale===true,officialManual:f.officialManual===true,source:text(f.source)}:{}),international:f.international===true,aliases:(Array.isArray(f.aliases)?f.aliases:[]).slice(0,20).map(v=>text(v,18))};
   if(f.remote&&typeof f.remote.report==='string'&&time(f.remote.at)!==undefined)row.remote={...fields(f.remote,['place','report'],text),...fields(f.remote,['schedule','actual','at'],time)};
   if(f.leg)row.leg=fields(f.leg,['start','end','at'],time);
   if(f.track&&time(f.track.at)!==undefined)row.track=fields(f.track,['at','progress','km'],num);
@@ -20,17 +20,19 @@ export function sanitizeBoard(input, now = Date.now()) {
  const ports=Object.fromEntries(entries(input.ports).filter(([k,v])=>/^[A-Z]{3,4}$/.test(k)&&Array.isArray(v)&&typeof v[0]==='string').map(([k,v])=>[k,[text(v[0],100),num(v[1])??null,num(v[2])??null,text(v[3],100),text(v[4],12)]]));
  const regions=Object.fromEntries(entries(input.regions).filter(([k,v])=>/^[\w.-]{1,80}$/.test(k)&&Array.isArray(v)&&typeof v[1]==='string'&&/^[\d\s.,+\-eEMmLlHhVvCcSsQqTtAaZz]+$/.test(v[1])).map(([k,v])=>[k,[text(v[0],160),text(v[1],40000)]]));
  const weather=Object.fromEntries(entries(input.weather).filter(([k,v])=>/^[A-Z]{4}$/.test(k)&&Number.isFinite(v?.temp)&&time(v?.at)!==undefined).map(([k,v])=>[k,{temp:v.temp,at:v.at,description:text(v.description,100)}]));
- return {checked:input.checked,rows,ports,regions,weather};
+ return {checked:input.checked,...(input.policy==='kgd-only'?{sourceChecked:time(input.sourceChecked)||0,sourceStale:input.sourceStale===true,policy:'kgd-only'}:{}),rows,ports,regions,weather};
 }
 /** Current local-day timetable only if the reserve snapshot lost freshness. Never preserve dynamic status. */
 export function scheduleOnlyBoard(input,stamp=Date.now()){
  if(!input||!Number.isFinite(input.checked)||input.checked>stamp+120000||stamp-input.checked>26*3600000)throw Error('expired timetable');
  const safe=sanitizeBoard(input,input.checked),day=t=>new Date(t+7200000).toISOString().slice(0,10);
- const rows=safe.rows.filter(f=>day(f.plan)===day(stamp)).map(f=>({
+ const officialTerminal=f=>safe.policy==='kgd-only'&&f.source==='Храброво'&&Number.isFinite(f.officialObservedAt)&&f.officialObservedAt<=stamp&&
+  (f.state==='landed'||f.state==='cancel'||f.state==='change'||f.dir==='d'&&f.state==='air');
+ const rows=safe.rows.filter(f=>day(f.plan)===day(stamp)).map(f=>officialTerminal(f)?{...f,officialStale:true,track:undefined,leg:undefined}:{
   id:f.id,dir:f.dir,n:f.n,plan:f.plan,city:f.city,airport:f.airport,country:f.country,company:f.company,iata:f.iata,portCode:f.portCode,international:f.international,aliases:f.aliases,state:'plan',label:'Только расписание'
- }));
+ });
  if(!rows.length)throw Error('no current-day timetable');
- return {...safe,rows,weather:{}};
+ return {...safe,...(safe.policy==='kgd-only'?{sourceChecked:rows.some(officialTerminal)?safe.sourceChecked:0,sourceStale:true}:{}),rows,weather:{}};
 }
 export function boardExpired(data,mode,now=Date.now()){
  if(!data)return true;

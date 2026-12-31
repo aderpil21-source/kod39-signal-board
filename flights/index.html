@@ -50,7 +50,7 @@ a{color:#573374;text-underline-offset:3px}.note a{color:inherit}#top{font-size:1
  const fields=(o,keys,conv)=>Object.fromEntries(keys.map(k=>[k,conv(o?.[k])]).filter(([,v])=>v!==undefined&&v!==''));
  if(!input||!Array.isArray(input.rows)||!Number.isFinite(input.checked)||input.checked<=0||input.checked>DATE_MAX||input.checked>now+120_000||now-input.checked>MAX)throw Error('expired board');
  const rows=input.rows.slice(0,600).filter(f=>f&&/^[ad]\d{8}-[A-Z0-9]{3,8}$/.test(f.id)&&['a','d'].includes(f.dir)&&time(f.plan)!==undefined&&typeof f.n==='string'&&typeof f.label==='string'&&typeof f.city==='string').map(f=>{
-  const row={...fields(f,['id','dir','n','city','airport','country','company','aircraft','operator','gate','desk','iata','portCode','state','label'],text),...fields(f,['plan','expected','actual','arrivedAt'],time),international:f.international===true,aliases:(Array.isArray(f.aliases)?f.aliases:[]).slice(0,20).map(v=>text(v,18))};
+  const row={...fields(f,['id','dir','n','city','airport','country','company','aircraft','operator','gate','desk','iata','portCode','state','label'],text),...fields(f,['plan','expected','actual','arrivedAt','officialObservedAt'],time),officialStale:f.officialStale===true,officialManual:f.officialManual===true,source:text(f.source),international:f.international===true,aliases:(Array.isArray(f.aliases)?f.aliases:[]).slice(0,20).map(v=>text(v,18))};
   if(f.remote&&typeof f.remote.report==='string'&&time(f.remote.at)!==undefined)row.remote={...fields(f.remote,['place','report'],text),...fields(f.remote,['schedule','actual','at'],time)};
   if(f.leg)row.leg=fields(f.leg,['start','end','at'],time);
   if(f.track&&time(f.track.at)!==undefined)row.track=fields(f.track,['at','progress','km'],num);
@@ -61,16 +61,18 @@ a{color:#573374;text-underline-offset:3px}.note a{color:inherit}#top{font-size:1
  const ports=Object.fromEntries(entries(input.ports).filter(([k,v])=>/^[A-Z]{3,4}$/.test(k)&&Array.isArray(v)&&typeof v[0]==='string').map(([k,v])=>[k,[text(v[0],100),num(v[1])??null,num(v[2])??null,text(v[3],100),text(v[4],12)]]));
  const regions=Object.fromEntries(entries(input.regions).filter(([k,v])=>/^[\w.-]{1,80}$/.test(k)&&Array.isArray(v)&&typeof v[1]==='string'&&/^[\d\s.,+\-eEMmLlHhVvCcSsQqTtAaZz]+$/.test(v[1])).map(([k,v])=>[k,[text(v[0],160),text(v[1],40000)]]));
  const weather=Object.fromEntries(entries(input.weather).filter(([k,v])=>/^[A-Z]{4}$/.test(k)&&Number.isFinite(v?.temp)&&time(v?.at)!==undefined).map(([k,v])=>[k,{temp:v.temp,at:v.at,description:text(v.description,100)}]));
- return {checked:input.checked,rows,ports,regions,weather};
+ return {checked:input.checked,sourceChecked:time(input.sourceChecked)||0,sourceStale:input.sourceStale===true,policy:input.policy==='kgd-only'?'kgd-only':undefined,rows,ports,regions,weather};
 }
 function scheduleOnlyBoard(input,stamp=Date.now()){
  if(!input||!Number.isFinite(input.checked)||input.checked>stamp+120000||stamp-input.checked>26*3600000)throw Error('expired timetable');
  const safe=sanitizeBoard(input,input.checked),day=t=>new Date(t+7200000).toISOString().slice(0,10);
- const rows=safe.rows.filter(f=>day(f.plan)===day(stamp)).map(f=>({
+ const officialTerminal=f=>safe.policy==='kgd-only'&&f.source==='Храброво'&&Number.isFinite(f.officialObservedAt)&&f.officialObservedAt<=stamp&&
+  (f.state==='landed'||f.state==='cancel'||f.state==='change'||f.dir==='d'&&f.state==='air');
+ const rows=safe.rows.filter(f=>day(f.plan)===day(stamp)).map(f=>officialTerminal(f)?{...f,officialStale:true,track:undefined,leg:undefined}:{
   id:f.id,dir:f.dir,n:f.n,plan:f.plan,city:f.city,airport:f.airport,country:f.country,company:f.company,iata:f.iata,portCode:f.portCode,international:f.international,aliases:f.aliases,state:'plan',label:'Только расписание'
- }));
+ });
  if(!rows.length)throw Error('no current-day timetable');
- return {...safe,rows,weather:{}};
+ return {...safe,sourceChecked:rows.some(officialTerminal)?safe.sourceChecked:0,sourceStale:true,rows,weather:{}};
 }
 function boardExpired(data,mode,now=Date.now()){
  if(!data)return true;
@@ -288,7 +290,7 @@ function flightMatchesQuery(f,input){
   return '<div class="port"><b>'+esc(short||'✈')+'</b><span>'+esc(place)+'</span>'+map+t+w+'</div>';
  };
  const progressByFlight=new Map();
- function timed(f){if(mode!=='live')return null;
+ function timed(f){if(mode!=='live'||f.officialStale||f.officialManual)return null;
   const key=f?.id;if(!key)return null;
   let previous=progressByFlight.get(key);
   if(previous===undefined){try{const saved=JSON.parse(sessionStorage.getItem('kod39-progress:'+key)||'null');if(saved&&now()-saved.at>=0&&now()-saved.at<4*3600000)previous=saved.progress}catch{}}
@@ -798,12 +800,12 @@ function flightMatchesQuery(f,input){
   replay.onclick=()=>play(true);
   play();
  }
- function scene(f){if(mode!=='live')return '<div class="scene"><div class="line">'+plate(f.dir==='a'?f.portCode||f.iata:'KGD',f.dir==='a'?f.city:'Калининград')+plate(f.dir==='a'?'KGD':f.portCode||f.iata,f.dir==='a'?'Калининград':f.city)+'</div><p>Последняя проверка · '+hm(data.checked)+' КЛД</p></div>';
+ function scene(f){if(mode!=='live')return '<div class="scene"><div class="line">'+plate(f.dir==='a'?f.portCode||f.iata:'KGD',f.dir==='a'?f.city:'Калининград')+plate(f.dir==='a'?'KGD':f.portCode||f.iata,f.dir==='a'?'Калининград':f.city)+'</div><p>Последняя проверка · '+hm(data.sourceChecked||data.checked)+' КЛД</p></div>';
   const otherCode=f.portCode||f.iata||'';
   const local=plate('KGD','Калининград'),other=plate(otherCode||'✈',f.city);
   const landed=f.state==='landed',held=['cancel','change','delay'].includes(f.state);
   const start=f.actual||departures.get(f.id);
-  const up=f.dir==='d'&&f.state==='air'&&start&&now()>=start&&now()-start<300000;
+  const up=!f.officialStale&&!f.officialManual&&f.dir==='d'&&f.state==='air'&&start&&now()>=start&&now()-start<300000;
   const wish=up?pick(f,sendoffs):landed&&f.dir==='a'?pick(f,greetings):'';
   const movie='<div class="scene arrival"><div class="line">'+(f.dir==='a'?other+local:local+other)+'</div><canvas id="touchdown" data-mode="'+(up?'up':'down')+'" width="720" height="360" aria-hidden="true"></canvas>'+
    (wish?'<div id="wish">'+wish+'</div>':'')+'<div class="line"><p>'+esc(num(f.n))+' · '+esc(f.label)+'</p><button id="replay" aria-label="Повторить '+(up?'взлёт':'посадку')+'">↻ Повтор</button></div></div>';
@@ -812,7 +814,7 @@ function flightMatchesQuery(f,input){
   const path='M23 77 C79 -8 207 6 277 77';
   const estimate=timed(f);
   const p=estimate?.progress??(Number.isFinite(live?.progress)?Math.min(1,Math.max(0,live.progress)):(landed?1:0));
-  const caption=f.arrivedAt?f.label:estimate?'По времени · до прилёта ≈ '+estimate.remaining+' мин':live?'В полёте · до прибытия ≈ '+live.km+' км':landed?'Самолёт приземлился':f.state==='air'?'В полёте · ждём обновления · положение не подтверждено':f.state==='pending'?f.label+' · положение не подтверждено':f.label;
+  const caption=f.arrivedAt||f.officialObservedAt?f.label:estimate?'По времени · до прилёта ≈ '+estimate.remaining+' мин':live?'В полёте · до прибытия ≈ '+live.km+' км':landed?'Самолёт приземлился':f.state==='air'?'В полёте · ждём обновления · положение не подтверждено':f.state==='pending'?f.label+' · положение не подтверждено':f.label;
   const marker=estimate||live&&Number.isFinite(live.progress)||landed;
   const flying=!!(marker&&(live||estimate));
   const clouds='<path d="M-40 98V86Q-15 80 4 87Q21 77 43 90Q62 87 76 98Q100 93 114 101H-40ZM186 104Q209 89 223 94Q237 82 254 87Q272 75 292 84Q318 73 340 78V106Z"/>';
@@ -957,6 +959,18 @@ function flightMatchesQuery(f,input){
   if(!open)$(id)?.querySelector('button').focus({preventScroll:true});
  };
 
+ function officialStamp(d,disconnected=false){
+  if(d?.policy!=='kgd-only')return null;
+  const source=Number.isFinite(d.sourceChecked)&&d.sourceChecked>0&&d.sourceChecked<=now()+120000?d.sourceChecked:0;
+  if(!source)return {text:'Табло Храброво недоступно · только расписание',bad:true};
+  const stale=disconnected||mode!=='live'||d.sourceStale===true||now()-source>90000;
+  return {text:'Табло Храброво на '+hm(source)+' КЛД'+(stale?' · обновление недоступно':''),bad:stale};
+ }
+ function showStamp(d,disconnected=false){
+  const o=officialStamp(d,disconnected);
+  $('stamp').textContent=o?o.text:disconnected?'Последняя проверка '+hm(d.checked)+' КЛД · Нет связи':(mode==='schedule'?'Только расписание · копия '+dm(d.checked)+' ':mode==='snapshot'?'Резервная копия · ':'Проверено ')+hm(d.checked)+' КЛД';
+  $('stamp').className=o?o.bad?'bad':'':disconnected||mode!=='live'?'bad':'';
+ }
  function offline(){
   failed=true;data=null;
   $('stamp').textContent='Нет свежих данных';$('stamp').className='bad';
@@ -967,18 +981,18 @@ function flightMatchesQuery(f,input){
    if(reserveOnly&&selected.mode==='live')return;
    if(boardExpired(selected.next,selected.mode,now()))try{selected={next:scheduleOnlyBoard(selected.next,now()),mode:'schedule'}}catch{return;}
    const next=selected.next,previousMode=mode;
-   if(data&&!boardExpired(data,mode,now())&&(next.checked<data.checked||(mode==='live'&&selected.mode!=='live'))){if(mode==='live'&&selected.mode!=='live'){$('stamp').textContent='Последняя проверка '+hm(data.checked)+' КЛД · Нет связи';$('stamp').className='bad';}return;}
+   if(data&&!boardExpired(data,mode,now())&&(next.checked<data.checked||(mode==='live'&&selected.mode!=='live'))){if(mode==='live'&&selected.mode!=='live'){showStamp(data,true);}return;}
    mode=selected.mode;delta=0;
    const changed=data?.checked!==next.checked||previousMode!==mode;
    const previous=data?.rows.find(f=>f.id===open);
-   if(previous?.dir==='d'&&['plan','delay','boarding','checkin','closed'].includes(previous.state)&&next.rows.some(f=>f.id===open&&f.state==='air')&&!departures.has(open))departures.set(open,now());
+   if(previous?.dir==='d'&&['plan','delay','boarding','checkin','closed'].includes(previous.state)&&next.rows.some(f=>f.id===open&&f.state==='air'&&!f.officialStale&&!f.officialManual)&&!departures.has(open))departures.set(open,now());
    data=next;failed=false;retry=0;
-   $('stamp').textContent=(mode==='schedule'?'Только расписание · копия '+dm(data.checked)+' ':mode==='snapshot'?'Резервная копия · ':'Проверено ')+hm(data.checked)+' КЛД';$('stamp').className=mode==='live'?'':'bad';
+   showStamp(data);
    clock();if(changed)render(first);first=false;
 
  }
  function keepOrOffline(){
-  if(data&&!boardExpired(data,mode,now())){if(mode==='live'){$('stamp').textContent='Последняя проверка '+hm(data.checked)+' КЛД · Нет связи';$('stamp').className='bad';}return;}
+  if(data&&!boardExpired(data,mode,now())){if(mode==='live'){showStamp(data,true);}return;}
   if(data)try{applySelected({next:scheduleOnlyBoard(data,now()),mode:'schedule'});return}catch{}
   offline();
  }

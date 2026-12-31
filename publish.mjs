@@ -52,7 +52,7 @@ const elems=new Map(),element=id=>{
 const doc={hidden:false,getElementById:id=>!id||['touchdown','jet','replay','swap'].includes(id)?null:element(id),querySelectorAll:()=>[],addEventListener(){},activeElement:null};
 const win={addEventListener(){},scrollTo(){}};
 new Script(js).runInNewContext({document:doc,window:win,location:{search:'',hash:'',origin:'https://signal.kod39media.ru',pathname:'/flights/'},history:{replaceState(){}},URLSearchParams,URL,AbortController,fetch:()=>new Promise(()=>{}),setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,Intl,Date,Math,console,sessionStorage:{getItem:()=>null,setItem(){}},requestAnimationFrame:()=>0,cancelAnimationFrame(){}});
-assert.match(element('stamp').textContent,/Резервная копия/);assert.match(element('rows').innerHTML,/class="row"/);
+assert.match(element('stamp').textContent,snap.policy==='kgd-only'?/Табло Храброво/:/Резервная копия/);assert.match(element('rows').innerHTML,/class="row"/);
 console.log('INLINE_BOARD_PAINTED_WITH_BOTH_NETWORKS_STALLED');
 await writeFile('dist/flights/snapshot.json',JSON.stringify(snap));
 await writeFile('dist/flights/geo-data.json',JSON.stringify({license:'ODbL 1.0; Natural Earth & OurAirports public domain; timezone-boundary-builder © OpenStreetMap contributors',regions:snap.regions,airports:snap.ports}));

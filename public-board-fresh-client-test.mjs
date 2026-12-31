@@ -29,3 +29,17 @@ test('public unsigned VK exact notice URL opens only requested dated flight and 
  assert.match(x.html(),/id="a20261231-N4281" class="open"/);assert.match(x.html(),/id="touchdown"/);assert.match(x.html(),/id="replay"/);
  assert.deepEqual(x.actions,[]);
 });
+test('official timestamp and stale provenance survive direct and reserve public board sanitizer',async()=>{
+ const data=raw({...base,source:'Храброво',officialObservedAt:T-7*60000,officialManual:true,officialStale:true,state:'delay',label:'Задерживается · на 13:53'},T,{policy:'kgd-only',sourceChecked:T-7*60000,sourceStale:true});
+ for(const live of [data,Error('offline')]){
+  const x=await h({live,copy:data});
+  assert.match(x.nodes.get('stamp').textContent,/Табло Храброво на 13:53 КЛД · обновление недоступно/);
+  assert.doesNotMatch(x.nodes.get('stamp').textContent,/Проверено 14:00/);
+ }
+});
+test('expired reserve retains only exact dated official terminal fact; old delay is schedule-only',async()=>{
+ const data={checked:T-14*60000,policy:'kgd-only',sourceChecked:T-20*60000,sourceStale:true,rows:[{...base,source:'Храброво',officialObservedAt:T-20*60000,officialManual:true,officialStale:true,state:'landed',label:'Прибыл в 13:30'},{...base,id:'a20261231-SU1235',dir:'a',n:'SU1235',source:'Храброво',officialObservedAt:T-20*60000,state:'delay',label:'Задерживается'}]};
+ const x=await h({live:Error('offline'),copy:data});
+ assert.match(x.nodes.get('stamp').textContent,/Табло Храброво на 13:40/);
+ assert.match(x.html(),/Прибыл в 13:30/);assert.doesNotMatch(x.html(),/Задерживается/);
+});
