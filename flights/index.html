@@ -462,8 +462,8 @@ function flightMatchesQuery(f,input){
   const path='M23 77 C79 -8 207 6 277 77';
   const estimate=timed(f);
   const p=estimate?.progress??(Number.isFinite(live?.progress)?Math.min(1,Math.max(0,live.progress)):(landed?1:0));
-  const caption=f.arrivedAt?f.label:estimate?'По времени · до прилёта ≈ '+estimate.remaining+' мин':live?'В полёте · до прибытия ≈ '+live.km+' км':landed?'Самолёт приземлился':f.state==='air'?'В полёте · ждём обновления':f.label;
-  const marker=estimate||live&&Number.isFinite(live.progress)||landed||(!['air','pending','change','cancel'].includes(f.state)&&now()<(f.expected||f.plan)&&f.dir==='d')||f.state==='boarding';
+  const caption=f.arrivedAt?f.label:estimate?'По времени · до прилёта ≈ '+estimate.remaining+' мин':live?'В полёте · до прибытия ≈ '+live.km+' км':landed?'Самолёт приземлился':f.state==='air'?'В полёте · ждём обновления · положение не подтверждено':f.state==='pending'?f.label+' · положение не подтверждено':f.label;
+  const marker=estimate||live&&Number.isFinite(live.progress)||landed;
   const flying=!!(marker&&(live||estimate));
   const clouds='<path d="M-40 98V86Q-15 80 4 87Q21 77 43 90Q62 87 76 98Q100 93 114 101H-40ZM186 104Q209 89 223 94Q237 82 254 87Q272 75 292 84Q318 73 340 78V106Z"/>';
   return (up?movie+'<div class="scene sky">':'<div class="scene sky"><div class="line">'+(f.dir==='a'?other+local:local+other)+'</div>')+
@@ -480,7 +480,7 @@ function flightMatchesQuery(f,input){
    (flying?'<g stroke="url(#tail)"><path id="trail" d="'+trail(p)+'" stroke-width="7" opacity=".21"/><path id="trace" d="'+trail(p)+'" stroke-width="2.25"/></g><path class="stream" d="'+path+'" stroke="#fff" stroke-dasharray="1 41" stroke-linecap="round" stroke-width="2"/>':'')+'</g>'+
    [23,277].map(x=>'<circle cx="'+x+'" cy="77" r="9" opacity=".3" fill="#ecdbfa" class="'+(flying&&x===277?'pulse':'')+'"/><circle cx="'+x+'" cy="77" r="4" fill="#ffdb9c"/>').join('')+
    (marker?'<g id="jet" transform="'+pose(p)+'"><path transform="translate(-2 5)" d="'+plane+'" fill="#170f32" opacity=".42"/><g class="'+(flying?'bank':'')+'"><path d="'+plane+'" fill="'+(held?'#f7b271':'url(#hull)')+'"/><path d="M13 -2L17 -1V1L13 2Z" fill="#49335f"/><path d="M-20 0L-12 -1V1Z" fill="#f28849"/>'+
-    (flying?'<g class="beacon"><circle cx="-7" cy="-17" r="2" fill="#ff8573"/><circle cx="-7" cy="17" r="2" fill="#78ffce"/></g>':'')+'</g></g>':'')+
+    (flying?'<g class="beacon"><circle cx="-7" cy="-17" r="2" fill="#ff8573"/><circle cx="-7" cy="17" r="2" fill="#78ffce"/></g>':'')+'</g></g>':'<g id="jetStatus" transform="translate(150 92) scale(.60)" aria-hidden="true"><path class="'+(f.state==='pending'||f.state==='air'?'beacon':'')+'" d="'+plane+'" fill="'+(held?'#f7b271':'#d7c6ea')+'" opacity=".95"/>'+(['cancel','change'].includes(f.state)?'<path d="M-21 -18L21 18" stroke="#f7b271" stroke-width="4"/>':'')+'</g>')+
    '</svg><p id="flightCaption">'+esc(num(f.n))+' · '+esc(caption)+'</p></div>';
  }
  // Position and tangent of the same cubic used for the visible route.
@@ -503,7 +503,7 @@ function flightMatchesQuery(f,input){
   function advance(){
    if(!jet.isConnected)return;
    const estimate=timed(f);
-   if(!estimate){jet.closest('svg')?.querySelectorAll('.stream,.pulse,.drift').forEach(el=>el.classList.contains('stream')?el.remove():el.removeAttribute('class'));jet.remove();$('flightCaption').textContent=num(f.n)+' · Ждём подтверждения прилёта';return}
+   if(!estimate){render();return}
    const p=estimate.progress;
    jet.setAttribute('transform',pose(p));
    for(const id of ['trail','trace'])$(id)?.setAttribute('d',trail(p));
