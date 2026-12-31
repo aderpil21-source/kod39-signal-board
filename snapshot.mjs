@@ -20,7 +20,7 @@ export function sanitizeBoard(input, now = Date.now()) {
  const ports=Object.fromEntries(entries(input.ports).filter(([k,v])=>/^[A-Z]{3,4}$/.test(k)&&Array.isArray(v)&&typeof v[0]==='string').map(([k,v])=>[k,[text(v[0],100),num(v[1])??null,num(v[2])??null,text(v[3],100),text(v[4],12)]]));
  const regions=Object.fromEntries(entries(input.regions).filter(([k,v])=>/^[\w.-]{1,80}$/.test(k)&&Array.isArray(v)&&typeof v[1]==='string'&&/^[\d\s.,+\-eEMmLlHhVvCcSsQqTtAaZz]+$/.test(v[1])).map(([k,v])=>[k,[text(v[0],160),text(v[1],40000)]]));
  const weather=Object.fromEntries(entries(input.weather).filter(([k,v])=>/^[A-Z]{4}$/.test(k)&&Number.isFinite(v?.temp)&&time(v?.at)!==undefined).map(([k,v])=>[k,{temp:v.temp,at:v.at,description:text(v.description,100)}]));
- return {checked:input.checked,...(input.policy==='kgd-only'?{sourceChecked:time(input.sourceChecked)||0,sourceStale:input.sourceStale===true,policy:'kgd-only'}:{}),rows,ports,regions,weather};
+ return {checked:input.checked,...(input.policy==='kgd-only'?{sourceChecked:time(input.sourceChecked)||0,sourceStale:input.sourceStale===true,sourceNextCheck:time(input.sourceNextCheck),policy:'kgd-only'}:{}),rows,ports,regions,weather};
 }
 /** Current local-day timetable only if the reserve snapshot lost freshness. Never preserve dynamic status. */
 export function scheduleOnlyBoard(input,stamp=Date.now()){

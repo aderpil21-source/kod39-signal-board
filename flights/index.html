@@ -61,7 +61,7 @@ a{color:#573374;text-underline-offset:3px}.note a{color:inherit}#top{font-size:1
  const ports=Object.fromEntries(entries(input.ports).filter(([k,v])=>/^[A-Z]{3,4}$/.test(k)&&Array.isArray(v)&&typeof v[0]==='string').map(([k,v])=>[k,[text(v[0],100),num(v[1])??null,num(v[2])??null,text(v[3],100),text(v[4],12)]]));
  const regions=Object.fromEntries(entries(input.regions).filter(([k,v])=>/^[\w.-]{1,80}$/.test(k)&&Array.isArray(v)&&typeof v[1]==='string'&&/^[\d\s.,+\-eEMmLlHhVvCcSsQqTtAaZz]+$/.test(v[1])).map(([k,v])=>[k,[text(v[0],160),text(v[1],40000)]]));
  const weather=Object.fromEntries(entries(input.weather).filter(([k,v])=>/^[A-Z]{4}$/.test(k)&&Number.isFinite(v?.temp)&&time(v?.at)!==undefined).map(([k,v])=>[k,{temp:v.temp,at:v.at,description:text(v.description,100)}]));
- return {checked:input.checked,sourceChecked:time(input.sourceChecked)||0,sourceStale:input.sourceStale===true,policy:input.policy==='kgd-only'?'kgd-only':undefined,rows,ports,regions,weather};
+ return {checked:input.checked,sourceChecked:time(input.sourceChecked)||0,sourceStale:input.sourceStale===true,sourceNextCheck:time(input.sourceNextCheck),policy:input.policy==='kgd-only'?'kgd-only':undefined,rows,ports,regions,weather};
 }
 function scheduleOnlyBoard(input,stamp=Date.now()){
  if(!input||!Number.isFinite(input.checked)||input.checked>stamp+120000||stamp-input.checked>26*3600000)throw Error('expired timetable');
@@ -963,7 +963,8 @@ function flightMatchesQuery(f,input){
   if(d?.policy!=='kgd-only')return null;
   const source=Number.isFinite(d.sourceChecked)&&d.sourceChecked>0&&d.sourceChecked<=now()+120000?d.sourceChecked:0;
   if(!source)return {text:'Табло Храброво недоступно · только расписание',bad:true};
-  const stale=disconnected||mode!=='live'||d.sourceStale===true||now()-source>90000;
+  const due=Number.isFinite(d.sourceNextCheck)&&d.sourceNextCheck>=source?d.sourceNextCheck:source+90000;
+  const stale=disconnected||mode!=='live'||d.sourceStale===true||now()>due+90000;
   return {text:'Табло Храброво на '+hm(source)+' КЛД'+(stale?' · обновление недоступно':''),bad:stale};
  }
  function showStamp(d,disconnected=false){

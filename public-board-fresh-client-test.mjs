@@ -43,3 +43,11 @@ test('expired reserve retains only exact dated official terminal fact; old delay
  assert.match(x.nodes.get('stamp').textContent,/Табло Храброво на 13:40/);
  assert.match(x.html(),/Прибыл в 13:30/);assert.doesNotMatch(x.html(),/Задерживается/);
 });
+
+test('intentional schedule cache in direct board respects due time; actual HTTP loss is still labelled unavailable',async()=>{
+ const data=raw({...base,source:'Храброво',officialObservedAt:T-7*60000},T,{policy:'kgd-only',sourceChecked:T-7*60000,sourceNextCheck:T+23*60000,sourceStale:false});
+ const direct=await h({live:data,copy:data});
+ assert.equal(direct.nodes.get('stamp').textContent,'Табло Храброво на 13:53 КЛД');
+ const reserve=await h({live:Error('offline'),copy:data});
+ assert.match(reserve.nodes.get('stamp').textContent,/обновление недоступно/);
+});
