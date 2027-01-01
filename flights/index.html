@@ -990,12 +990,20 @@ function flightMatchesQuery(f,input){
   if(!data){$('rows').innerHTML='<div class="empty">'+(failed?'Нет связи с табло. Пробуем снова…':'Загружаем рейсы…')+(failed?'<br><a class="watch-link" href="https://vk.me/kod39media" rel="noreferrer">Откройте «Мои рейсы» в чате, чтобы проверить или отключить оповещения</a>':'')+'</div>';$('pick').hidden=true;return}
   $('pick').hidden=false;
   const group=list.filter(f=>f.dir===dir);
-  let rows=group;
+  let rows=group,recentCount=0;
   if(!all&&!q&&!foreign){
-   const active=group.filter(f=>f.id===open||(!['landed','cancel'].includes(f.state)&&(f.expected||f.plan)>=now()-1800000)||['air','pending','delay','boarding','checkin'].includes(f.state));
-   if(active.length)rows=active;
+   const t=now();
+   // Preserve the actual recorded movement, not the scheduled or calculated
+   // time, and show recent confirmations first. Archive stays in All flights.
+   const recentMovement=f=>{
+    const stamp=f.dir==='a'&&f.state==='landed'?f.arrivedAt:f.dir==='d'&&['air','landed'].includes(f.state)?f.actual:null;
+    return Number.isFinite(stamp)&&stamp>0&&stamp<=t&&t-stamp<=3600000?stamp:0;
+   };
+   const recent=new Map(group.map(f=>[f.id,recentMovement(f)]).filter(([,stamp])=>stamp));
+   const active=group.filter(f=>recent.has(f.id)||f.id===open||(!['landed','cancel'].includes(f.state)&&(f.expected||f.plan)>=t-1800000)||['air','pending','delay','boarding','checkin'].includes(f.state));
+   if(active.length){rows=active.sort((a,b)=>(recent.get(b.id)||0)-(recent.get(a.id)||0));recentCount=recent.size;}
   }
-  $('title').textContent=q?'Результаты поиска':foreign?'Международные рейсы':rows===group?'Все рейсы':'Ближайшие рейсы';
+  $('title').textContent=q?'Результаты поиска':foreign?'Международные рейсы':rows===group?'Все рейсы':recentCount?'Недавние и ближайшие рейсы':'Ближайшие рейсы';
   $('toggle').hidden=foreign||!!q||!group.length;
   $('toggle').textContent=all?'Ближайшие':'Все рейсы';
   const panels=[...($(open)?.querySelectorAll('details[open]')||[])].map(el=>el.dataset.panel);

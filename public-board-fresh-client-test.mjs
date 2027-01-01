@@ -99,3 +99,25 @@ test('public exact FV6309 expected arrival and official manual takeoff illustrat
  const up=await h({live:raw(f,T,{...officialExtra,sourceStale:true}),signed:false});assert.match(up.html(),/id="touchdown" data-mode="up"/);assert.match(up.html(),/id="jetSchematic"/);assert.doesNotMatch(up.html(),/id="jet"|id="trail"|data-mode="down"/);
  const past=await h({live:raw({...f,actual:T-10*60000},T,{...officialExtra,sourceStale:true}),signed:false});assert.match(past.html(),/id="jetSchematic"/);assert.doesNotMatch(past.html(),/id="touchdown"/);
 });
+
+test('public default arrivals keep recently confirmed movements visible without inventing timestamps, all flights keeps archive',async()=>{
+ const m=60000,baseRow={...base,dir:'a',city:'Москва',iata:'SVO',source:'Храброво',officialObservedAt:T-10*m,officialManual:true,officialStale:true};
+ const rows=[
+  {...baseRow,id:'a20261231-FV6309',n:'FV6309',plan:T-62*m,state:'landed',label:'Прибыл',arrivedAt:T-55*m},
+  {...baseRow,id:'a20261231-DP6835',n:'DP6835',plan:T-47*m,state:'delay',label:'Задерживается',expected:T+33*m},
+  {...baseRow,id:'a20261231-SU1000',n:'SU1000',plan:T-32*m,state:'landed',label:'Прибыл',arrivedAt:T-50*m},
+  {...baseRow,id:'a20261231-FV6323',n:'FV6323',plan:T-2*m,state:'landed',label:'Прибыл',arrivedAt:T-20*m},
+  {...baseRow,id:'a20261231-U6371',n:'U6371',plan:T+13*m,state:'plan',label:'Ожидается',expected:T-2*m},
+  {...baseRow,id:'a20261231-OLD1',n:'OLD1',plan:T-2*3600000,state:'landed',label:'Прибыл',arrivedAt:T-61*m},
+  {...baseRow,id:'a20261231-NOACT1',n:'NOACT1',plan:T-15*m,state:'landed',label:'Прибыл'},
+  {...baseRow,id:'a20261231-CAN1',n:'CAN1',plan:T+15*m,state:'cancel',label:'Отменён'},
+ ];
+ const d={checked:T,rows,policy:'kgd-only',sourceChecked:T-10*m,sourceStale:true};const x=await h({live:d,signed:false,flightId:''});x.nodes.get('a').click();
+ assert.equal(x.nodes.get('title').textContent,'Недавние и ближайшие рейсы');
+ const visible=[...x.html().matchAll(/<article id="([^"]+)"/g)].map(a=>a[1]);
+ assert.deepEqual(visible.slice(0,3),['a20261231-FV6323','a20261231-SU1000','a20261231-FV6309']);assert.equal(new Set(visible).size,visible.length);
+ assert.ok(visible.includes('a20261231-DP6835')&&visible.includes('a20261231-U6371'));
+ for(const old of ['a20261231-OLD1','a20261231-NOACT1','a20261231-CAN1'])assert.ok(!visible.includes(old));
+ assert.match(x.html(),/Прибыл в 13:40/);assert.equal(x.nodes.get('toggle').textContent,'Все рейсы');x.nodes.get('toggle').click();
+ const archive=[...x.html().matchAll(/<article id="([^"]+)"/g)].map(a=>a[1]);assert.equal(x.nodes.get('title').textContent,'Все рейсы');assert.deepEqual(archive,rows.map(r=>r.id));
+});
