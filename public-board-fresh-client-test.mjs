@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import vm f
 const html=await readFile(process.env.BASELINE_HTML||'flights/index.html','utf8'),js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const T=Date.parse('2026-12-31T12:00:00Z'),id='d20261231-SU1234',base={id,dir:'d',n:'SU1234',state:'plan',label:'По расписанию',city:'Москва',plan:T+3600000,aliases:[],iata:'SVO'};
 const raw=(r=base,checked=T,extra={})=>({checked,rows:[r],...extra});
-async function h({live=raw(),copy=raw(),watches=[],query='',signed=true,flightId=id,reduced=false}={}){let time=T,response=live,snapshot=copy,watchMode='ok',watchIds=watches,seq=0;const actions=[],reqs=[],nodes=new Map(),event=new Map(),intervals=[],timers=new Map(),focus=[];
+async function h({live=raw(),copy=raw(),watches=[],query='',signed=true,flightId=id,reduced=false,at=T}={}){let time=at,response=live,snapshot=copy,watchMode='ok',watchIds=watches,seq=0;const actions=[],reqs=[],nodes=new Map(),event=new Map(),intervals=[],timers=new Map(),focus=[];
 const RealDate=Date;class Clock extends RealDate{constructor(...a){super(...(a.length?a:[time]))}static now(){return time}}
 const mk=id=>({id,value:'',textContent:'',innerHTML:'',hidden:false,disabled:false,dataset:{},isConnected:true,attrs:{},setAttribute(k,v){this.attrs[k]=v},addEventListener(){},getBoundingClientRect(){return{top:0}},querySelectorAll(){return[]},querySelector(sel){return{disabled:false,focus(){focus.push(sel)}}},scrollIntoView(){},click(){this.onclick?.()},getContext(){return null},remove(){}});
 for(const id of ['clock','rows','pick','a','d','an','dn','title','toggle','notice','q','intl','top','reload','stamp','main-menu-link','board-reserve'])nodes.set(id,mk(id));
@@ -134,4 +134,23 @@ test('verified recent official observation stays dated in live public board duri
   const x=await h({live:data(age,provenance),signed:false});const good=age===30*60000;
   assert.equal(x.nodes.get('stamp').className,good?'':'bad');assert.equal(x.nodes.get('stamp').textContent.includes('обновление недоступно'),!good);
  }
+});
+
+test('midnight closest departures exclude old official departure archive, preserving actual history and recent routes',async()=>{
+ const at=Date.parse('2027-01-02T00:06:00+02:00'),m=60000,p={...base,source:'Храброво',officialObservedAt:at-12*m,officialManual:true,officialEditorialVerified:true,officialStale:true};
+ const rows=[
+  {...p,id:'d20270101-SU1009',n:'SU1009',plan:at-16*3600000,state:'air',label:'Вылетел',actual:at-16*3600000},
+  {...p,id:'d20270101-NOACT',n:'NOACT',plan:at-10*3600000,state:'air',label:'Вылетел'},
+  {...p,id:'d20270101-DP6832',n:'DP6832',plan:at-8*3600000,state:'air',label:'Вылетел',actual:at-7*3600000},
+  {...p,id:'d20270101-5N540',n:'5N540',plan:at-86*m,state:'air',label:'Вылетел',actual:at-85*m},
+  {...p,id:'d20270101-FV6314',n:'FV6314',plan:at-45*m,state:'air',label:'Вылетел',actual:at-40*m},
+  {...p,id:'d20270102-SU1009',n:'SU1009',plan:at+364*m,state:'plan',label:'По расписанию'}
+ ];
+ const data=raw(rows[0],at,{rows,policy:'kgd-only',sourceChecked:at-12*m,sourceStale:true});
+ const x=await h({at,live:data,signed:false,flightId:''}),ids=[...x.html().matchAll(/<article id="([^"]+)"/g)].map(a=>a[1]);
+ assert.equal(ids[0],'d20270101-FV6314');
+ for(const k of ['d20270101-5N540','d20270102-SU1009'])assert.ok(ids.includes(k),k);
+ for(const k of ['d20270101-SU1009','d20270101-NOACT','d20270101-DP6832'])assert.ok(!ids.includes(k),k);
+ x.nodes.get('toggle').click();assert.match(x.html(),/d20270101-SU1009/);assert.match(x.html(),/Вылетел из Храброво/);
+ const deep=await h({at,live:data,signed:false,flightId:'d20270101-SU1009'});assert.match(deep.html(),/d20270101-SU1009/);assert.doesNotMatch(deep.html(),/id="jetSchematic"|id="touchdown"/);
 });
