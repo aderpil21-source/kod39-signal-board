@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test snapshot.test.mjs reserve.test.mjs seo.test.mjs public-board-client-test.mjs watch-identity-test.mjs public-board-fresh-client-test.mjs
+      - run: node --test snapshot.test.mjs reserve.test.mjs seo.test.mjs public-board-client-test.mjs watch-identity-test.mjs public-board-fresh-client-test.mjs notice-v2.test.mjs
       - run: node publish.mjs
       - name: Verify branded origin on code changes
         if: github.event_name == 'push'

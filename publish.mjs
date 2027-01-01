@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {Script} from 'node:vm';
 import assert from 'node:assert/strict';
 import {sanitizeBoard} from './snapshot.mjs';
+import {publishNoticeV2} from './notice-v2.mjs';
 const upstream='https://kod39-signal-vk.aderpil21.workers.dev/flights/data';
 const r=await fetch(upstream,{signal:AbortSignal.timeout(20000),headers:{Accept:'application/json'},redirect:'error'});
 if(!r.ok)throw Error('Public board unavailable: '+r.status);
@@ -25,6 +26,7 @@ for(const name of ['boarding','cancel','delay','departure','landing']){
  await copyFile(file,'dist/'+file);
 }
 console.log('FLIGHT_NOTICE_ANIMATIONS_COPIED',5);
+await publishNoticeV2();
 await writeFile('dist/.nojekyll','');
 await writeFile('dist/index.html',await readFile('index.html'));
 for(const file of ['robots.txt','sitemap.xml']) await copyFile(file,'dist/'+file);
