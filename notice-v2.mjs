@@ -5,8 +5,8 @@ import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const carriers=['FV','SU','DP','U6','N4','S7','B2','5N'];
-const events=['landing','takeoff'],lights=['day','night'];
-const keys=carriers.flatMap(carrier=>events.flatMap(event=>lights.map(light=>carrier+'-'+event+'-'+light+'-partly')));
+const events=['landing','takeoff'],lights=['day','night'],weathers=['partly','overcast'];
+const keys=carriers.flatMap(carrier=>events.flatMap(event=>lights.flatMap(light=>weathers.map(weather=>carrier+'-'+event+'-'+light+'-'+weather))));
 const source='b73fc63603b3e3f82632cb576c1921f9fb0b2d6d';
 export function validateNoticeManifest(m){
  assert.equal(m?.schema,1);assert.equal(m.rendererBlob,source);assert.equal(m.airport,'KGD');assert.equal(m.scene,'illustration');
@@ -16,11 +16,12 @@ export function validateNoticeManifest(m){
   const a=m.assets[key],[carrier,event,light,weather]=key.split('-');
   assert.equal(a.carrier,carrier);assert.equal(a.event,event);assert.equal(a.light,light);assert.equal(a.weather,weather);
   assert.equal(a.file,key+'.mp4');assert.equal(a.sourceProfile,'generic');
+  if(weather==='overcast')assert.equal(a.weatherLabel,'облачно','Overcast must be the exact observed cloud category');
   assert.equal(a.duration,6.4);assert.equal(a.width,720);assert.equal(a.height,360);assert.equal(a.fps,25);assert.equal(a.audio,false);
   assert.ok(Number.isInteger(a.bytes)&&a.bytes>=10000&&a.bytes<=1200000,'Invalid premium notice size');
   assert.match(a.sha256,/^[a-f0-9]{64}$/);assert.match(a.gitBlob,/^[a-f0-9]{40}$/);size+=a.bytes;
  }
- assert.ok(size<=20000000,'Premium notice bundle exceeds budget');
+ assert.ok(size<=40000000,'Premium notice bundle exceeds budget');
  return keys;
 }
 export function validateNoticeAsset(a,bytes){
