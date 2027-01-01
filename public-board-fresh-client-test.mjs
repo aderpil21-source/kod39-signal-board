@@ -121,3 +121,17 @@ test('public default arrivals keep recently confirmed movements visible without 
  assert.match(x.html(),/Прибыл в 13:40/);assert.equal(x.nodes.get('toggle').textContent,'Все рейсы');x.nodes.get('toggle').click();
  const archive=[...x.html().matchAll(/<article id="([^"]+)"/g)].map(a=>a[1]);assert.equal(x.nodes.get('title').textContent,'Все рейсы');assert.deepEqual(archive,rows.map(r=>r.id));
 });
+
+test('verified recent official observation stays dated in live public board during upstream backoff; reserve, old and unverified stay bad',async()=>{
+ const data=(age,provenance={})=>raw({...base,source:'Храброво',officialObservedAt:T-age,officialStale:true,officialManual:true,...provenance},T,{policy:'kgd-only',sourceChecked:T-age,sourceStale:true,sourceNextCheck:T+23*60000});
+ for(const provenance of [{officialEditorialVerified:true},{officialManual:false}]){
+  const d=data(7*60000,provenance);const h1=await h({live:d,signed:false});
+  assert.equal(h1.nodes.get('stamp').textContent,'Табло Храброво на 13:53 КЛД');assert.equal(h1.nodes.get('stamp').className,'');
+  const reserve=await h({live:Error('offline'),copy:d,signed:false});
+  assert.match(reserve.nodes.get('stamp').textContent,/13:53 КЛД · обновление недоступно/);assert.equal(reserve.nodes.get('stamp').className,'bad');
+ }
+ for(const [age,provenance] of [[30*60000,{officialEditorialVerified:true}],[30*60000+1000,{officialEditorialVerified:true}],[7*60000,{}],[7*60000,{officialEditorialVerified:true,officialObservedAt:T-8*60000}],[7*60000,{officialEditorialVerified:true,source:'Иной источник'}],[7*60000,{officialManual:undefined}]]){
+  const x=await h({live:data(age,provenance),signed:false});const good=age===30*60000;
+  assert.equal(x.nodes.get('stamp').className,good?'':'bad');assert.equal(x.nodes.get('stamp').textContent.includes('обновление недоступно'),!good);
+ }
+});

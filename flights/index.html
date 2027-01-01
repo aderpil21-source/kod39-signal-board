@@ -50,7 +50,7 @@ a{color:#573374;text-underline-offset:3px}.note a{color:inherit}#top{font-size:1
  const fields=(o,keys,conv)=>Object.fromEntries(keys.map(k=>[k,conv(o?.[k])]).filter(([,v])=>v!==undefined&&v!==''));
  if(!input||!Array.isArray(input.rows)||!Number.isFinite(input.checked)||input.checked<=0||input.checked>DATE_MAX||input.checked>now+120_000||now-input.checked>MAX)throw Error('expired board');
  const rows=input.rows.slice(0,600).filter(f=>f&&/^[ad]\d{8}-[A-Z0-9]{3,8}$/.test(f.id)&&['a','d'].includes(f.dir)&&time(f.plan)!==undefined&&typeof f.n==='string'&&typeof f.label==='string'&&typeof f.city==='string').map(f=>{
-  const row={...fields(f,['id','dir','n','city','airport','country','company','aircraft','operator','gate','desk','iata','portCode','state','label'],text),...fields(f,['plan','expected','actual','arrivedAt','officialObservedAt'],time),officialStale:f.officialStale===true,officialManual:f.officialManual===true,source:text(f.source),international:f.international===true,aliases:(Array.isArray(f.aliases)?f.aliases:[]).slice(0,20).map(v=>text(v,18))};
+  const row={...fields(f,['id','dir','n','city','airport','country','company','aircraft','operator','gate','desk','iata','portCode','state','label'],text),...fields(f,['plan','expected','actual','arrivedAt','officialObservedAt'],time),officialStale:f.officialStale===true,officialManual:typeof f.officialManual==='boolean'?f.officialManual:undefined,officialEditorialVerified:f.officialEditorialVerified===true,source:text(f.source),international:f.international===true,aliases:(Array.isArray(f.aliases)?f.aliases:[]).slice(0,20).map(v=>text(v,18))};
   if(f.remote&&typeof f.remote.report==='string'&&time(f.remote.at)!==undefined)row.remote={...fields(f.remote,['place','report'],text),...fields(f.remote,['schedule','actual','at'],time)};
   if(f.leg)row.leg=fields(f.leg,['start','end','at'],time);
   if(f.track&&time(f.track.at)!==undefined)row.track=fields(f.track,['at','progress','km'],num);
@@ -1046,7 +1046,11 @@ function flightMatchesQuery(f,input){
   const source=Number.isFinite(d.sourceChecked)&&d.sourceChecked>0&&d.sourceChecked<=now()+120000?d.sourceChecked:0;
   if(!source)return {text:'Табло Храброво недоступно · только расписание',bad:true};
   const due=Number.isFinite(d.sourceNextCheck)&&d.sourceNextCheck>=source?d.sourceNextCheck:source+90000;
-  const stale=disconnected||mode!=='live'||d.sourceStale===true||now()>due+90000;
+  // A verified, time-stamped official observation is still useful during
+  // upstream retry/backoff. Never confuse the serving time with observation.
+  const age=now()-source;
+  const verified=age>=0&&age<=1800000&&d.rows.some(f=>f.source==='Храброво'&&f.officialObservedAt===source&&(f.officialManual===false||f.officialManual===true&&f.officialEditorialVerified===true));
+  const stale=disconnected||mode!=='live'||age>1800000||!verified&&(d.sourceStale===true||now()>due+90000);
   return {text:'Табло Храброво на '+hm(source)+' КЛД'+(stale?' · обновление недоступно':''),bad:stale};
  }
  function showStamp(d,disconnected=false){
