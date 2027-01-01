@@ -279,7 +279,7 @@ function flightMatchesQuery(f,input){
  const currentWeather=w=>w&&Number.isFinite(w.temp)&&Number.isFinite(w.at)&&now()-w.at>=-120000&&now()-w.at<=7200000;
  const currentTrack=f=>f?.state==='air'&&Number.isFinite(f.track?.at)&&now()-f.track.at>=0&&now()-f.track.at<90000?f.track:null;
  let renderedFreshness='';
- function visualFreshness(){const f=data?.rows.find(x=>x.id===open);if(!f)return '';return JSON.stringify([f.id,...['KGD',f.portCode||f.iata].map(k=>Boolean(currentWeather(data.weather?.[data.ports?.[k]?.[4]]))),Boolean(mode==='live'&&currentTrack(f)),flightPresentation(f).state,flightPresentation(f).illustration]);}
+ function visualFreshness(){const f=data?.rows.find(x=>x.id===open);if(!f)return '';return JSON.stringify([f.id,...['KGD',f.portCode||f.iata].map(k=>Boolean(currentWeather(data.weather?.[data.ports?.[k]?.[4]]))),Boolean(mode==='live'&&currentTrack(f)),flightPresentation(f).state,flightPresentation(f).illustration,confirmedTakeoff(f)]);}
  const plate=(short,place)=>{
   const port=data?.ports?.[short],region=port&&data?.regions?.[port[0]],zone=port?.[3],weather=port?.[4]&&data?.weather?.[port[4]];
   const showWeather=currentWeather(weather);
@@ -304,6 +304,29 @@ function flightMatchesQuery(f,input){
  // Official departure is a historical fact, not an airborne fix. If KGD has no
  // second timestamp, animate only an explicitly illustrative never-arriving
  // route segment; do not infer touchdown or invent an ETA from elapsed time.
+ function officialFlightRow(f,t=now()){
+  return data?.policy==='kgd-only'&&f.source==='Храброво'&&Number.isFinite(f.officialObservedAt)&&f.officialObservedAt>0&&f.officialObservedAt<=t+60000;
+ }
+ function expectedArrivalIllustration(f,t){
+  // A published ETA is enough for a route illustration, never an airborne
+  // status or time-based position. Allow a short overdue window while the
+  // source still explicitly expects the flight, not a fictional arrival.
+  const explicitETA=(['plan','pending'].includes(f.state)&&/^Ожидается(?=$|\s+в\s+\d\d:\d\d|\s*·)/iu.test(f.label||''))||
+   (f.state==='delay'&&/^Задерж(?:ивается|ан)(?=$|\s|[.,·])/iu.test(f.label||''));
+  const eta=Number.isFinite(f.expected)?f.expected:f.plan;
+  return f.dir==='a'&&explicitETA&&officialFlightRow(f,t)&&Number.isFinite(eta)&&eta>0&&
+   t>=eta-2*3600000&&t<=eta+30*60000&&t-f.officialObservedAt<=2*3600000;
+ }
+ function confirmedTakeoff(f,t=now()){
+  if(f.dir!=='d'||f.state!=='air')return false;
+  // A recent actual timestamp from the official source is a recorded
+  // event even when it came through the manual cache. Never infer a
+  // takeoff event from elapsed scheduled time or a stale transition.
+  if(officialFlightRow(f,t)&&Number.isFinite(f.actual)&&f.actual>0&&f.actual<=t&&f.officialObservedAt>=f.actual-60000)return t-f.actual<300000;
+  if(mode!=='live'||f.officialStale||f.officialManual||data?.sourceStale===true)return false;
+  const start=f.actual||departures.get(f.id);
+  return Number.isFinite(start)&&start>0&&t>=start&&t-start<300000;
+ }
  function flightPresentation(f){
   if(!f)return {state:'plan',label:'',illustration:false,expired:false};
   if(f.state==='landed'){
@@ -311,7 +334,8 @@ function flightMatchesQuery(f,input){
    const label=Number.isFinite(f.arrivedAt)&&f.arrivedAt<=now()+60000?'Прибыл в '+hm(f.arrivedAt):published||'Прибыл'+(f.dir==='d'?' в пункт назначения':'');
    return {state:'landed',label,illustration:false,expired:false};
   }
-  const t=now(),official=data?.policy==='kgd-only'&&f.source==='Храброво'&&Number.isFinite(f.officialObservedAt)&&f.officialObservedAt>0&&f.officialObservedAt<=t+60000;
+  const t=now(),official=officialFlightRow(f,t);
+  if(expectedArrivalIllustration(f,t))return {state:f.state,label:f.label,illustration:true,expired:false};
   if(f.state!=='air'||!official)return {state:f.state,label:f.label,illustration:false,expired:false};
   const end=f.dir==='a'?(f.expected||f.plan):(f.leg?.end||f.remote?.schedule);
   const expired=Number.isFinite(end)&&end>0&&t>=end;
@@ -828,8 +852,7 @@ function flightMatchesQuery(f,input){
   const otherCode=f.portCode||f.iata||'';
   const local=plate('KGD','Калининград'),other=plate(otherCode||'✈',f.city);
   const landed=view.state==='landed',held=['cancel','change','delay'].includes(view.state);
-  const start=f.actual||departures.get(f.id);
-  const up=mode==='live'&&!f.officialStale&&!f.officialManual&&data?.sourceStale!==true&&f.dir==='d'&&f.state==='air'&&start&&now()>=start&&now()-start<300000;
+  const up=confirmedTakeoff(f);
   const wish=up?pick(f,sendoffs):landed&&f.dir==='a'?pick(f,greetings):'';
   const movie='<div class="scene arrival"><div class="line">'+(f.dir==='a'?other+local:local+other)+'</div><canvas id="touchdown" data-mode="'+(up?'up':'down')+'" width="720" height="360" aria-hidden="true"></canvas>'+
    (wish?'<div id="wish">'+wish+'</div>':'')+'<div class="line"><p>'+esc(num(f.n))+' · '+esc(view.label)+'</p></div></div>';
@@ -857,7 +880,7 @@ function flightMatchesQuery(f,input){
    (flying?'<g stroke="url(#tail)"><path id="trail" d="'+trail(p)+'" stroke-width="7" opacity=".21"/><path id="trace" d="'+trail(p)+'" stroke-width="2.25"/></g><path class="stream" d="'+path+'" stroke="#fff" stroke-dasharray="1 41" stroke-linecap="round" stroke-width="2"/>':'')+'</g>'+
    [23,277].map(x=>'<circle cx="'+x+'" cy="77" r="9" opacity=".3" fill="#ecdbfa" class="'+(flying&&x===277?'pulse':'')+'"/><circle cx="'+x+'" cy="77" r="4" fill="#ffdb9c"/>').join('')+
    (marker||illustrative?'<g id="'+(illustrative?'jetSchematic':'jet')+'" transform="'+pose(p)+'"><path transform="translate(-2 5)" d="'+plane+'" fill="#170f32" opacity=".42"/><g class="'+(moving?'bank':'')+'"><path d="'+plane+'" fill="'+(held?'#f7b271':'url(#hull)')+'"/><path d="M13 -2L17 -1V1L13 2Z" fill="#49335f"/><path d="M-20 0L-12 -1V1Z" fill="#f28849"/>'+
-    (moving?'<g class="beacon"><circle cx="-7" cy="-17" r="2" fill="#ff8573"/><circle cx="-7" cy="17" r="2" fill="#78ffce"/></g>':'')+'</g></g>':'<g id="jetStatus" transform="translate(150 92) scale(.60)" aria-hidden="true"><path class="'+(view.state==='pending'||view.state==='air'?'beacon':'')+'" d="'+plane+'" fill="'+(held?'#f7b271':'#d7c6ea')+'" opacity=".95"/>'+(['cancel','change'].includes(f.state)?'<path d="M-21 -18L21 18" stroke="#f7b271" stroke-width="4"/>':'')+'</g>')+
+    (moving?'<g class="beacon"><circle cx="-7" cy="-17" r="2" fill="#ff8573"/><circle cx="-7" cy="17" r="2" fill="#78ffce"/></g>':'')+'</g></g>':'')+
    '</svg><p id="flightCaption">'+esc(num(f.n))+' · '+esc(caption)+'</p></div>';
  }
  // Position and tangent of the same cubic used for the visible route.
@@ -874,32 +897,38 @@ function flightMatchesQuery(f,input){
   const angle=Math.atan2(-85*u*u+28*u*t+71*t*t,56*u*u+256*u*t+70*t*t)*180/Math.PI;
   return 'translate('+x+' '+y+') rotate('+angle+') scale('+(.55+.27*Math.sin(Math.PI*t))+')';
  }
+ let trackTimer=0;
+ function stopTrack(){if(trackTimer){clearTimeout(trackTimer);trackTimer=0}}
  function animateTrack(){
+  stopTrack();
   const jet=$('jet'),schematic=$('jetSchematic'),f=data?.rows.find(r=>r.id===open);
   if(!f)return;
   if(schematic&&flightPresentation(f).illustration){
-   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){schematic.setAttribute('transform',pose(.5));schematic.setAttribute('opacity','1');return}
    function illustrate(){
+    trackTimer=0;
     if(!schematic.isConnected||document.hidden)return;
     const view=flightPresentation(f);
     if(!view.illustration){render();return}
-    const q=(now()%5600+5600)%5600/5600,p=.25+.50*q;
+    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){schematic.setAttribute('transform',pose(.5));schematic.setAttribute('opacity','1');return}
+    const q=(now()%5600+5600)%5600/5600,p=.18+.64*q;
     schematic.setAttribute('transform',pose(p));
-    schematic.setAttribute('opacity',String(Math.min(1,q*10,(1-q)*10)));
-    setTimeout(illustrate,40);
+    schematic.setAttribute('opacity',String(Math.max(.35,Math.min(1,q*10,(1-q)*10))));
+    trackTimer=setTimeout(illustrate,40);
    }
    illustrate();return;
   }
-  if(!jet||flightPresentation(f).expired||!timed(f))return;
+  if(!jet||flightPresentation(f).expired||!timed(f)||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
   function advance(){
-   if(!jet.isConnected)return;
+   trackTimer=0;
+   if(!jet.isConnected||document.hidden||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
    const estimate=flightPresentation(f).expired?null:timed(f);
    if(!estimate){render();return}
    const p=estimate.progress;
    jet.setAttribute('transform',pose(p));
    for(const id of ['trail','trace'])$(id)?.setAttribute('d',trail(p));
    $('flightCaption').textContent=num(f.n)+' · '+timeCaption(f,estimate);
-   setTimeout(advance,1000);
+   trackTimer=setTimeout(advance,1000);
   }
   advance();
  }
@@ -949,7 +978,7 @@ function flightMatchesQuery(f,input){
   return '<article id="'+esc(f.id)+'" class="'+(open===f.id?'open':'')+'"><button class="row" aria-expanded="'+(open===f.id)+'"><span class="time">'+t+extra+'</span><span><strong>'+esc(f.city)+'</strong><span class="sub">'+esc(desc)+'</span></span><span class="badge '+esc(view.state)+'">'+esc(view.label)+'</span><span aria-hidden="true" class="chev">›</span></button>'+(open===f.id?detail(f):'')+'</article>';
  }
  function render(jump=false){
-  stopRunway();
+  stopRunway();stopTrack();
   const rawQuery=$('q').value,q=tidy(rawQuery),old=open&&$(open),before=old?old.getBoundingClientRect().top:NaN;
   const active=document.activeElement,focused=active?.closest?.('article')?.id,watchFocused=!!active?.dataset?.watch;
   renderedFreshness=visualFreshness();
@@ -1057,8 +1086,8 @@ function flightMatchesQuery(f,input){
   }
  }
  $('reload').onclick=()=>{refresh();if(watchAuth&&!watchPending)watchCall('get')};
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(data&&boardExpired(data,mode,now()))keepOrOffline();refresh();if(watchAuth&&!watchPending)watchCall('get');showLanding()}else{clearTimeout(scheduled);stopRunway()}});
- window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',showLanding);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(data&&boardExpired(data,mode,now()))keepOrOffline();refresh();if(watchAuth&&!watchPending)watchCall('get');showLanding();animateTrack()}else{clearTimeout(scheduled);stopRunway();stopTrack()}});
+ window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',()=>{showLanding();animateTrack()});
  window.addEventListener('online',refresh);window.addEventListener('offline',keepOrOffline);
  setInterval(()=>{clock();if(data&&boardExpired(data,mode,now()))keepOrOffline();else if(data&&open&&renderedFreshness!==visualFreshness())render()},5000);
  clock();try{const raw=JSON.parse($('board-reserve').textContent);applySelected(reserveBoard(raw,now()))}catch{};refresh();if(watchAuth)watchCall('get');
