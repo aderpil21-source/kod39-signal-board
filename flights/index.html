@@ -82,6 +82,11 @@ function boardExpired(data,mode,now=Date.now()){
  }
  return data.checked>now+1000||now-data.checked>=(mode==='snapshot'?720000:90000);
 }
+function officialEvidenceStamp(data,mode,now=Date.now()){
+ if(mode==='schedule'||data?.policy!=='kgd-only'||boardExpired(data,mode,now))return 0;
+ const source=data.sourceChecked;
+ return Number.isFinite(source)&&source>0&&source<=now&&now-source<=1800000&&data.rows.some(f=>f.source==='Храброво'&&f.officialObservedAt===source&&(f.officialManual===false||f.officialManual===true&&f.officialEditorialVerified===true))?source:0;
+}
 /** No cookies, no authorization, explicit timeout and independent fallback. */
 function reserveBoard(raw,stamp=Date.now()){
  if(Number.isFinite(raw?.checked)&&raw.checked>stamp+1000)return {next:scheduleOnlyBoard(raw,stamp),mode:'schedule'};
@@ -107,8 +112,14 @@ async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal,onReser
   const at=current(),next=sanitizeBoard(raw,at),age=at-next.checked;return age>=-1000&&age<90000?{next,mode:'live'}:null;
  }).catch(()=>null):null;
  liveDone=true;
- if(direct)return direct;
- const fallback=await reserve;if(fallback){try{return reserveBoard(fallback.next,current())}catch{}}
+ if(direct&&direct.next.policy!=='kgd-only')return direct;
+ if(direct&&onReserve)try{onReserve(direct)}catch{}
+ const fallback=await reserve;
+ if(fallback){try{
+  const at=current(),candidate=reserveBoard(fallback.next,at);
+  if(!direct||officialEvidenceStamp(candidate.next,candidate.mode,at)>officialEvidenceStamp(direct.next,direct.mode,at))return candidate;
+ }catch{}}
+ if(direct&&!boardExpired(direct.next,direct.mode,current()))return direct;
  throw Error('board unavailable');
 }
 
@@ -1078,9 +1089,11 @@ function flightMatchesQuery(f,input){
    if(reserveOnly&&selected.mode==='live')return;
    if(boardExpired(selected.next,selected.mode,now()))try{selected={next:scheduleOnlyBoard(selected.next,now()),mode:'schedule'}}catch{return;}
    const next=selected.next,previousMode=mode;
-   if(data&&!boardExpired(data,mode,now())&&(next.checked<data.checked||(mode==='live'&&selected.mode!=='live'))){if(mode==='live'&&selected.mode!=='live'){showStamp(data,true);}return;}
+   const at=now(),oldSource=officialEvidenceStamp(data,mode,at),newSource=officialEvidenceStamp(next,selected.mode,at);
+   const preferOld=oldSource!==newSource?oldSource>newSource:next.checked<data?.checked||(mode==='live'&&selected.mode!=='live');
+   if(data&&!boardExpired(data,mode,at)&&preferOld){if(mode==='live'&&selected.mode!=='live'){showStamp(data,true);}return;}
    mode=selected.mode;delta=0;
-   const changed=data?.checked!==next.checked||previousMode!==mode;
+   const changed=data?.checked!==next.checked||data?.sourceChecked!==next.sourceChecked||previousMode!==mode;
    const previous=data?.rows.find(f=>f.id===open);
    if(previous?.dir==='d'&&['plan','delay','boarding','checkin','closed'].includes(previous.state)&&next.rows.some(f=>f.id===open&&f.state==='air'&&!f.officialStale&&!f.officialManual)&&!departures.has(open))departures.set(open,now());
    data=next;failed=false;retry=0;
@@ -1099,7 +1112,7 @@ function flightMatchesQuery(f,input){
   const c=new AbortController(),timer=setTimeout(()=>c.abort(),14500);
   $('reload').disabled=true;$('reload').textContent='Проверяем…';
   try{
-   const selected=await chooseBoard(fetch,reserveOnly?null:"https://kod39-signal-vk.aderpil21.workers.dev/flights/data",'snapshot.json?t='+Math.floor(Date.now()/30000),Date.now(),c.signal,early=>{if(!data||mode!=='live'||boardExpired(data,mode,now()))applySelected(early)});
+   const selected=await chooseBoard(fetch,reserveOnly?null:"https://kod39-signal-vk.aderpil21.workers.dev/flights/data",'snapshot.json?t='+Math.floor(Date.now()/30000),Date.now(),c.signal,early=>{if(!data||mode!=='live'||boardExpired(data,mode,now())||officialEvidenceStamp(early.next,early.mode,now())>officialEvidenceStamp(data,mode,now()))applySelected(early)});
    applySelected(selected);
   }catch{keepOrOffline();retry++}
   finally{

@@ -9,7 +9,7 @@ export function sanitizeBoard(input, now = Date.now()) {
  const fields=(o,keys,conv)=>Object.fromEntries(keys.map(k=>[k,conv(o?.[k])]).filter(([,v])=>v!==undefined&&v!==''));
  if(!input||!Array.isArray(input.rows)||!Number.isFinite(input.checked)||input.checked<=0||input.checked>DATE_MAX||input.checked>now+120_000||now-input.checked>MAX)throw Error('expired board');
  const rows=input.rows.slice(0,600).filter(f=>f&&/^[ad]\d{8}-[A-Z0-9]{3,8}$/.test(f.id)&&['a','d'].includes(f.dir)&&time(f.plan)!==undefined&&typeof f.n==='string'&&typeof f.label==='string'&&typeof f.city==='string').map(f=>{
-  const row={...fields(f,['id','dir','n','city','airport','country','company','aircraft','operator','gate','desk','iata','portCode','state','label'],text),...fields(f,['plan','expected','actual','arrivedAt','officialObservedAt'],time),...(input.policy==='kgd-only'?{officialStale:f.officialStale===true,officialManual:f.officialManual===true,source:text(f.source)}:{}),international:f.international===true,aliases:(Array.isArray(f.aliases)?f.aliases:[]).slice(0,20).map(v=>text(v,18))};
+  const row={...fields(f,['id','dir','n','city','airport','country','company','aircraft','operator','gate','desk','iata','portCode','state','label'],text),...fields(f,['plan','expected','actual','arrivedAt','officialObservedAt'],time),...(input.policy==='kgd-only'?{officialStale:f.officialStale===true,officialManual:typeof f.officialManual==='boolean'?f.officialManual:undefined,officialEditorialVerified:f.officialEditorialVerified===true,source:text(f.source)}:{}),international:f.international===true,aliases:(Array.isArray(f.aliases)?f.aliases:[]).slice(0,20).map(v=>text(v,18))};
   if(f.remote&&typeof f.remote.report==='string'&&time(f.remote.at)!==undefined)row.remote={...fields(f.remote,['place','report'],text),...fields(f.remote,['schedule','actual','at'],time)};
   if(f.leg)row.leg=fields(f.leg,['start','end','at'],time);
   if(f.track&&time(f.track.at)!==undefined)row.track=fields(f.track,['at','progress','km'],num);
@@ -42,6 +42,11 @@ export function boardExpired(data,mode,now=Date.now()){
  }
  return data.checked>now+1000||now-data.checked>=(mode==='snapshot'?720000:90000);
 }
+function officialEvidenceStamp(data,mode,now=Date.now()){
+ if(mode==='schedule'||data?.policy!=='kgd-only'||boardExpired(data,mode,now))return 0;
+ const source=data.sourceChecked;
+ return Number.isFinite(source)&&source>0&&source<=now&&now-source<=1800000&&data.rows.some(f=>f.source==='Храброво'&&f.officialObservedAt===source&&(f.officialManual===false||f.officialManual===true&&f.officialEditorialVerified===true))?source:0;
+}
 /** No cookies, no authorization, explicit timeout and independent fallback. */
 export function reserveBoard(raw,stamp=Date.now()){
  if(Number.isFinite(raw?.checked)&&raw.checked>stamp+1000)return {next:scheduleOnlyBoard(raw,stamp),mode:'schedule'};
@@ -67,7 +72,13 @@ export async function chooseBoard(fetcher,live,snapshot,stamp=Date.now(),signal,
   const at=current(),next=sanitizeBoard(raw,at),age=at-next.checked;return age>=-1000&&age<90000?{next,mode:'live'}:null;
  }).catch(()=>null):null;
  liveDone=true;
- if(direct)return direct;
- const fallback=await reserve;if(fallback){try{return reserveBoard(fallback.next,current())}catch{}}
+ if(direct&&direct.next.policy!=='kgd-only')return direct;
+ if(direct&&onReserve)try{onReserve(direct)}catch{}
+ const fallback=await reserve;
+ if(fallback){try{
+  const at=current(),candidate=reserveBoard(fallback.next,at);
+  if(!direct||officialEvidenceStamp(candidate.next,candidate.mode,at)>officialEvidenceStamp(direct.next,direct.mode,at))return candidate;
+ }catch{}}
+ if(direct&&!boardExpired(direct.next,direct.mode,current()))return direct;
  throw Error('board unavailable');
 }
